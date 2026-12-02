@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Drum Timing Prototype</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<header>
+  <h1>Drum Timing Prototype <span style="color:var(--muted);font-weight:500">v2</span></h1>
+  <div class="status">MIDI: <b id="midiStatus">not connected</b></div>
+  <div class="status">Latency offset: <b id="latShow">0 ms</b></div>
+  <div class="status"><kbd>Space</kbd> start/stop · <kbd>J</kbd> test hit</div>
+</header>
+
+<main>
+<aside>
+  <div class="panel">
+    <h2>Setup</h2>
+    <button id="connectBtn" class="primary" style="width:100%">Connect MIDI</button>
+    <label for="inputSel">Input device</label>
+    <select id="inputSel"><option value="">All inputs</option></select>
+    <div id="btNote" class="note" hidden>Bluetooth MIDI detected: it adds timing jitter, so the grading windows are widened by 5 ms.</div>
+
+    <label for="patSel">Exercise</label>
+    <select id="patSel"></select>
+    <div id="genBox" class="gen" hidden>
+      <div class="row">
+        <div><label for="genBeats" style="margin-top:0">Beats per bar</label>
+          <select id="genBeats"><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option><option>7</option></select></div>
+        <div><label for="genBars" style="margin-top:0">Bars</label>
+          <select id="genBars"><option>1</option><option selected>2</option><option>4</option></select></div>
+      </div>
+      <label>Note values</label>
+      <div class="checks">
+        <label class="check"><input type="checkbox" id="gq" checked> Quarters</label>
+        <label class="check"><input type="checkbox" id="ge" checked> 8ths</label>
+        <label class="check"><input type="checkbox" id="gs"> 16ths</label>
+        <label class="check"><input type="checkbox" id="gt"> Triplets</label>
+        <label class="check"><input type="checkbox" id="gr" checked> Rests</label>
+      </div>
+      <button id="genBtn" class="small" style="margin-top:10px;width:100%">New rhythm</button>
+    </div>
+
+    <label for="bpmNum">Tempo (BPM)</label>
+    <div class="tempo">
+      <button id="bpmMinus" title="−1 (Shift: −5)">−</button>
+      <input id="bpmNum" type="number" min="30" max="300" value="90">
+      <button id="bpmPlus" title="+1 (Shift: +5)">+</button>
+    </div>
+    <input id="bpm" type="range" min="30" max="300" value="90" style="margin-top:8px">
+
+    <label for="modeSel">Difficulty</label>
+    <select id="modeSel">
+      <option value="learning">Learning (×1.5): getting it under your hands</option>
+      <option value="practice" selected>Practice (×1.0): the default</option>
+      <option value="performance">Performance (×0.75): gig-ready</option>
+      <option value="studio">Studio (×0.5): recording-session tight</option>
+    </select>
+    <label class="check"><input id="feel" type="checkbox"> Feel mode: grade against my own average</label>
+    <label class="check"><input id="matchPads" type="checkbox"> Score each pad separately (kit grooves)</label>
+    <label class="check"><input id="subClick" type="checkbox"> Click the subdivisions too</label>
+    <label class="check"><input id="countIn" type="checkbox" checked> One-bar count-in</label>
+    <label for="vol">Click volume</label>
+    <input id="vol" type="range" min="0" max="100" value="70">
+
+    <div class="btns">
+      <button id="startBtn" class="primary" style="flex:1">Start</button>
+      <button id="resetBtn">Reset stats</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Latency</h2>
+    <button id="measureBtn" class="primary" style="width:100%" disabled>Measure latency (test signal)</button>
+    <button id="padMeasureBtn" style="width:100%;margin-top:8px" disabled>Measure with the pad (no mic)</button>
+    <button id="autoBtn" style="width:100%;margin-top:8px">Quick estimate (no mic)</button>
+    <button id="calBtn" style="width:100%;margin-top:8px" disabled>Calibrate by playing (24 hits)</button>
+    <div id="measureBox" class="measure" hidden>
+      <div id="mStep" class="mstep"></div>
+      <div id="mText"></div>
+      <div class="btns"><button id="mGo" class="primary">Run</button><button id="mCancel">Cancel</button></div>
+    </div>
+    <label for="lat">Manual offset (ms)</label>
+    <input id="lat" type="number" step="1" value="0">
+    <div id="calMsg" class="msg"></div>
+    <p class="note"><b>Measure latency</b> is the most accurate: test clicks through the mic, then your stick on the pad. Timing doesn't matter. <b>Measure with the pad</b> needs no mic: the pad sits on a speaker (or under a headphone ear cup) and the app times how long a thump takes to come back as MIDI. <b>Quick estimate</b> uses what the browser reports. <b>Calibrate by playing</b> is a cross-check and includes your own habit of playing ahead or behind.</p>
+  </div>
+</aside>
+
+<section>
+  <div class="panel">
+    <div id="beatLights"></div>
+    <div class="live">
+      <div>
+        <div id="gradeRow"><span id="arrowL" class="arrow">◀</span><div id="lastLabel">Ready</div><span id="arrowR" class="arrow">▶</span></div>
+        <div id="lastMs">Press Start or Space</div>
+        <div id="lastPad"></div>
+      </div>
+      <canvas id="needle" height="54" style="border:0;background:transparent"></canvas>
+    </div>
+  </div>
+
+  <div class="panel">
+    <svg id="notation" viewBox="0 0 820 150" preserveAspectRatio="xMidYMin meet"></svg>
+    <div class="passline" id="passLine"></div>
+    <div id="offer" class="offer" hidden><span id="offerText"></span><button id="offerMode" class="small primary"></button><button id="offerTempo" class="small">+5 BPM</button><button id="offerNo" class="small">Not now</button></div>
+    <p class="note legend">Click a bar to loop it; Shift-click to loop a range. Grades: <span style="color:var(--good)">Perfect</span> · <span style="color:var(--ok)">Good</span> · <span style="color:var(--off)">Off</span> · <span style="color:var(--bad)">Miss</span>. Notes slide left when early, right when late. A red × above the staff is an extra hit. <span id="loopHint"></span></p>
+  </div>
+
+  <div class="panel">
+    <h2>This session</h2>
+    <div class="summary" id="summary">Play a few bars to see your summary.</div>
+    <div id="nudge" class="nudge" hidden></div>
+    <div class="stats">
+      <div class="stat"><div class="v" id="sScore">--</div><div class="k">Score (0–100)</div></div>
+      <div class="stat"><div class="v" id="sCons">--</div><div class="k">Consistency (spread)</div></div>
+      <div class="stat"><div class="v" id="sPlace">--</div><div class="k">Placement (− ahead / + behind)</div></div>
+      <div class="stat"><div class="v" id="sPerf" style="color:var(--good)">--</div><div class="k">Perfect</div></div>
+      <div class="stat"><div class="v" id="sGood" style="color:var(--ok)">--</div><div class="k">Good or better</div></div>
+      <div class="stat"><div class="v" id="sMiss" style="color:var(--bad)">--</div><div class="k">Missed / extra</div></div>
+    </div>
+    <canvas id="histCanvas" height="130" style="margin-top:12px"></canvas>
+    <p class="note">Spread of your hit offsets from −60 ms (early) to +60 ms (late), coloured by the grade they'd get at this exercise and tempo.</p>
+    <table>
+      <thead><tr><th>Pad</th><th>Hits</th><th>Placement</th><th>Spread</th><th>Perfect</th><th>Avg velocity</th></tr></thead>
+      <tbody id="padTable"></tbody>
+    </table>
+    <h2 style="margin-top:18px">Your best scores for this exercise</h2>
+    <table><thead><tr><th>Tempo band</th><th>Best score</th><th>Sessions</th></tr></thead><tbody id="progTable"></tbody></table>
+  </div>
+</section>
+</main>
+
+<script src="js/data.js"></script>
+<script src="js/state.js"></script>
+<script src="js/notation.js"></script>
+<script src="js/scoring.js"></script>
+<script src="js/display.js"></script>
+<script src="js/latency.js"></script>
+<script src="js/midi.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
