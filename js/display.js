@@ -53,7 +53,10 @@ function updateStats(){
   drawHist();
 }
 function fitCanvas(c){
-  const dpr = window.devicePixelRatio || 1, w = c.clientWidth, h = +c.getAttribute('height');
+  // Remember the designed CSS height once: on Retina screens the canvas's own height attribute is
+  // scaled up for sharpness, so reading it back would grow the canvas every time it is refitted.
+  if (!c.dataset.h) c.dataset.h = c.getAttribute('height');
+  const dpr = window.devicePixelRatio || 1, w = c.clientWidth, h = +c.dataset.h;
   if (c.width !== Math.round(w * dpr)){ c.width = Math.round(w * dpr); c.height = h * dpr; c.style.height = h + 'px'; }
   const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); return [g, w, h];
 }
