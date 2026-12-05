@@ -25,7 +25,9 @@ function gradeOf(ms, w){
 // =====================================================================
 let schedTimer = null;
 const visualQueue = [];
+function measuring(){ return !!(M && (M.rec || M.listening || M.padListening)); }
 function start(isCal){
+  if (measuring()) return;
   ensureAudio();
   if (T) stop();
   const p = isCal ? makePattern('cal','','Calibration',4,4,{S:'x---x---x---x---'}) : pattern;
@@ -50,7 +52,7 @@ function start(isCal){
   const countStart = ctx.currentTime + 0.15;
   const subStep = evs.some(e => e.step % 3 !== 0) ? 4 : 6;
   T = {p, isCal, tempo, beatDur, stepDur, barSteps, loopStartStep, loopSteps, loopEvents, countStart,
-       playStart: countStart + countBeats * beatDur, countBeats, k:0, subStep, pass:-1, notes:[], soft:null, calHits:[], donePasses:new Set()};
+       playStart: countStart + countBeats * beatDur, countBeats, k:0, subStep, pass:-1, notes:[], soft:null, calHits:[], donePasses:new Set(), extrasByPass:{}};
   ensurePass(0); ensurePass(1);
   visualQueue.length = 0;
   scheduler(); schedTimer = setInterval(scheduler, 25);
@@ -135,7 +137,9 @@ function applyHit(t, note, vel, voice){
   if (!n){
     // a second pad hit together with a matched note (kit chord in single-surface mode) or a double trigger: ignore
     if (T.notes.some(m => m.resolved && m.hitT != null && Math.abs(m.hitT - t) < 0.03)) return;
-    session.extras++; T.passExtras = (T.passExtras || 0) + 1;
+    session.extras++;
+    const ep = Math.floor((t - T.playStart) / (T.loopSteps * T.stepDur));
+    T.extrasByPass[ep] = (T.extrasByPass[ep] || 0) + 1;
     const stepAbs = T.loopStartStep + (((t - T.playStart) / T.stepDur) % T.loopSteps + T.loopSteps) % T.loopSteps;
     markExtra(stepAbs);
     showBig('Extra', getVar('--bad'), 'No note here', 0);
@@ -153,7 +157,7 @@ function applyHit(t, note, vel, voice){
   fb.push(o); if (fb.length > 16) fb.shift();
   session.hits.push({t, o, og, grade, note, vel, gap:n.gap, beatMs:T.beatDur * 1000});
   const color = GRADE_COLOR(grade);
-  paintNote(n.ev, n.voice === 'A' ? events[n.ev].voices : [n.voice], color, clamp(og / n.gap * 40, -14, 14), 1);
+  paintResult(n, color, clamp(og / n.gap * 40, -14, 14));
   showBig(grade, color, `${fmt(o)} · ${Math.abs(o) < 0.5 ? 'dead on' : o < 0 ? 'early' : 'late'}${el.feel.checked ? ` (${fmt(og)} vs your average)` : ''}`, grade === 'Perfect' ? 0 : Math.sign(og));
   el.lastPad.textContent = `${padName(note)} · velocity ${vel} · Perfect window ±${w.perfect.toFixed(1)} ms`;
   checkPass(n.pass);
@@ -161,18 +165,29 @@ function applyHit(t, note, vel, voice){
 }
 function resolveMiss(n){
   n.resolved = true; n.grade = 'Miss'; n.missed = true;
-  session.misses++;
-  paintNote(n.ev, n.voice === 'A' ? events[n.ev].voices : [n.voice], getVar('--bad'), 0, 1);
+  paintResult(n, getVar('--bad'), 0);
   checkPass(n.pass);
+}
+// Colour a note on the staff, but only for the pass being shown: a late result from the
+// previous pass must not paint over notes the player hasn't reached yet in this pass.
+function paintResult(n, color, dx){
+  n.paint = {color, dx};
+  if (n.pass < T.pass) return;
+  paintNote(n.ev, n.voice === 'A' ? events[n.ev].voices : [n.voice], color, dx, 1);
+}
+// After dimming for a new pass, restore notes of this pass that were already played early.
+function repaintCurrentPass(){
+  for (const n of T.notes) if (n.pass === T.pass && n.paint) paintNote(n.ev, n.voice === 'A' ? events[n.ev].voices : [n.voice], n.paint.color, n.paint.dx, 1);
 }
 function checkPass(p){
   if (T.donePasses.has(p)) return;
   const ns = T.notes.filter(n => n.pass === p);
   if (!ns.length || ns.some(n => !n.resolved)) return;
   T.donePasses.add(p);
-  if (!ns.some(n => !n.missed)) return;                 // didn't play this pass
+  if (!ns.some(n => !n.missed)) return;                 // didn't play this pass: don't count its misses
+  session.misses += ns.filter(n => n.missed).length;
   const pts = ns.reduce((a, n) => a + POINTS[n.grade], 0) / ns.length;
-  const extras = T.passExtras ?? 0;
+  const extras = T.extrasByPass[p] || 0;
   const score = Math.round(clamp(pts - 5 * extras, 0, 100));
   const perfect = ns.filter(n => n.grade === 'Perfect').length / ns.length;
   let worst = ns.find(n => n.missed) || [...ns].sort((a,b) => Math.abs(b.og) - Math.abs(a.og))[0];

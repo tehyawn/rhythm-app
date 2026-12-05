@@ -107,12 +107,14 @@ async function runStep2(){
   try { await startRecorder(); } catch(err){ showStep(2, err.isMic ? 'Microphone not available' : 'Recording failed', err.message, 'Try again'); return; }
   M.hits = []; M.listening = true; el.mGo.hidden = true;
   el.mText.innerHTML = 'Listening… hit the pad about once a second. <b>0 / 10</b>';
+  const mine = M;
+  M.timeout = setTimeout(() => { if (M === mine && M.listening){ M.listening = false; finishStep2(); } }, 20000);
 }
 function measureHit(perfMs){
   if (M.hits.length && perfMs - M.hits.at(-1).perf < 400) return;
   M.hits.push({perf: perfMs, a: perfToAudio(perfMs)});
   el.mText.innerHTML = `Listening… hit the pad about once a second. <b>${M.hits.length} / 10</b>`;
-  if (M.hits.length >= 10){ M.listening = false; setTimeout(finishStep2, 500); }
+  if (M.hits.length >= 10){ M.listening = false; clearTimeout(M.timeout); setTimeout(finishStep2, 500); }
 }
 function finishStep2(){
   const ds = M.hits.map(h => { const m = findOnset(h.a - 0.25, h.a + 0.25); return m == null ? null : (h.a - m) * 1000; }).filter(x => x != null);
@@ -125,7 +127,7 @@ function finishStep2(){
   el.calMsg.textContent = `Measured with test signal: ${total} ms (${verdict}).`;
 }
 el.mGo.onclick = () => { if (M.step === 1) runStep1(); else if (M.step === 2) runStep2(); else if (M.step === 'pad') runPad(); };
-el.mCancel.onclick = () => { if (M){ M.listening = false; M.padListening = false; stopRecorder(); } el.measureBox.hidden = true; };
+el.mCancel.onclick = () => { if (M){ M.listening = false; M.padListening = false; clearTimeout(M.timeout); stopRecorder(); } el.measureBox.hidden = true; };
 
 
 // ---------- Pad loopback (no microphone) ----------

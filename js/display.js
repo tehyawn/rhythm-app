@@ -109,7 +109,8 @@ function drawNeedle(){
 // =====================================================================
 function frame(){
   if (ctx && T){
-    while (visualQueue.length && visualQueue[0].time <= ctx.currentTime){
+    const heardNow = perfToAudio(performance.now());   // beat lights follow the click you hear
+    while (visualQueue.length && visualQueue[0].time <= heardNow){
       const v = visualQueue.shift();
       [...el.beatLights.children].forEach((l, i) => l.classList.toggle('on', i === v.inBar));
       if (!T.isCal && v.count) showBig(String(v.count), '', 'Count-in', 0);
@@ -120,8 +121,8 @@ function frame(){
       if (now >= T.playStart){
         const pass = Math.floor((now - T.playStart) / (T.loopSteps * T.stepDur));
         if (pass > T.pass){
-          T.pass = pass; ensurePass(pass + 1); T.passExtras = 0;
-          if (pass > 0) dimLoopNotes();
+          T.pass = pass; ensurePass(pass + 1);
+          if (pass > 0){ dimLoopNotes(); repaintCurrentPass(); }
           T.notes = T.notes.filter(n => n.pass >= pass - 2);
           T.donePasses.forEach(p => { if (p < pass - 3) T.donePasses.delete(p); });
         }
