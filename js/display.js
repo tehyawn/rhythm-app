@@ -76,7 +76,7 @@ function drawHist(){
   session.hits.forEach(x => { const i = Math.floor((clamp(x.o, -range, range - 0.001) + range) / binW); bins[i]++; });
   const max = Math.max(1, ...bins), bottom = h - 18, X = ms => 10 + (ms + range) / (2 * range) * (w - 20), bw = (w - 20) / nb;
   const tw = typicalWindows();
-  g.fillStyle = 'rgba(62,207,142,.08)'; g.fillRect(X(-tw.perfect), 0, X(tw.perfect) - X(-tw.perfect), bottom);
+  g.fillStyle = 'rgba(62,207,142,.08)'; g.fillRect(X(-tw.perfectE), 0, X(tw.perfect) - X(-tw.perfectE), bottom);
   bins.forEach((c, i) => { const mid = -range + (i + .5) * binW; g.fillStyle = GRADE_COLOR(gradeOf(mid, tw)); const bh = c / max * (bottom - 8); g.fillRect(10 + i * bw + 1, bottom - bh, bw - 2, bh); });
   g.fillStyle = getVar('--muted'); g.font = '11px system-ui'; g.textAlign = 'center';
   [-60,-40,-20,0,20,40,60].forEach(ms => g.fillText(ms === 0 ? '0' : (ms > 0 ? '+' : '') + ms, X(ms), h - 4));

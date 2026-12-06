@@ -4,21 +4,30 @@
 // =====================================================================
 // Grading windows: scale with the gap around each note
 // =====================================================================
-function windowsFor(n){
-  const g = n.gap;
-  let m = MODES[el.modeSel.value].mult;
-  if (n.first && n.pass > 0) m = Math.max(m, 1.5);          // loop restart grace
-  const absMin = (el.modeSel.value === 'studio' ? 4 : 5) + btFloor;
-  const search = Math.min(0.45 * g, 150);
-  const perfect = Math.max(clamp(0.08 * g, 5, 15) * m, absMin);
-  const good = Math.max(clamp(0.20 * g, 12, 35) * m, perfect + 3, 8 + btFloor);
-  let off = Math.min(Math.max(clamp(0.35 * g, 20, 60) * m, good + 3), search);
-  if (el.modeSel.value === 'beginner') off = search;     // beginners: any hit near the right note counts, at worst as Off
-  return {perfect, good, off, search};
+// A professional drummer's typical timing spread around a note with gap g (ms): a motor floor plus a
+// part that grows with the gap (people vary more on slow notes). Fitted to ~7 ms on fast notes and
+// ~18 ms at a one-second gap. At Studio level, Perfect on fast notes is ~6 ms: about the smallest
+// timing error a trained ear can hear.
+const SPREAD_FLOOR = 6.8, SPREAD_SLOPE = 0.0167;
+function windowsFor(n, mode = el.modeSel.value){
+  const L = MODES[mode] || MODES.practice, g = n.gap;
+  const s = L.f * Math.sqrt(SPREAD_FLOOR ** 2 + (SPREAD_SLOPE * g) ** 2) * L.k;
+  const search = Math.min(0.45 * g, 150);                    // never reach past half-way to the next note
+  let perfect = Math.min(s, L.cap);
+  let good = Math.min(Math.max(2.2 * s, perfect * 1.8), L.cap * 2.2);
+  let off = Math.min(Math.max(3.5 * s, good * 1.4), L.cap * 3.5);
+  if (mode === 'beginner') off = search;                     // beginners: any hit near the right note counts, at worst as Off
+  const grace = n.first && n.pass > 0 ? L.grace : 1;         // first note after the loop jumps back
+  [perfect, good, off] = [perfect, good, off].map(v => v * grace + btFloor);
+  const lim = v => Math.min(v, search);
+  return {perfect: lim(perfect), good: lim(good), off: lim(off),
+          perfectE: lim(perfect * L.early), goodE: lim(good * L.early), offE: lim(off * L.early), search};
 }
+// Early hits are judged against the early-side windows (wider at Beginner and Learning)
 function gradeOf(ms, w){
-  const a = Math.abs(ms);
-  return a <= w.perfect ? 'Perfect' : a <= w.good ? 'Good' : a <= w.off ? 'Off' : 'Miss';
+  const early = ms < 0, a = Math.abs(ms);
+  const p = early ? w.perfectE ?? w.perfect : w.perfect, g = early ? w.goodE ?? w.good : w.good, o = early ? w.offE ?? w.off : w.off;
+  return a <= p ? 'Perfect' : a <= g ? 'Good' : a <= o ? 'Off' : 'Miss';
 }
 
 // =====================================================================
@@ -162,9 +171,9 @@ function applyHit(t, note, vel, voice){
   session.hits.push({t, o, og, grade, note, vel, gap:n.gap, beatMs:T.beatDur * 1000});
   const color = GRADE_COLOR(grade);
   paintResult(n, color, clamp(og / n.gap * 40, -14, 14));
-  needleHit(og / w.off, grade);
+  needleHit(og / (og < 0 ? w.offE : w.off), grade);
   showBig(grade, color, `${fmt(o)} · ${Math.abs(o) < 0.5 ? 'dead on' : o < 0 ? 'early' : 'late'}`, grade === 'Perfect' ? 0 : Math.sign(og));
-  el.lastPad.textContent = `${padName(note)} · velocity ${vel} · Perfect window ±${w.perfect.toFixed(1)} ms`;
+  el.lastPad.textContent = `${padName(note)} · velocity ${vel} · Perfect window ` + (Math.abs(w.perfectE - w.perfect) < 0.05 ? `±${w.perfect.toFixed(1)} ms` : `−${w.perfectE.toFixed(1)} / +${w.perfect.toFixed(1)} ms`);
   checkPass(n.pass);
   updateStats();
 }
@@ -192,14 +201,14 @@ function checkPass(p){
   T.donePasses.add(p);
   if (!ns.some(n => !n.missed)) return;                 // didn't play this pass: don't count its misses
   session.misses += ns.filter(n => n.missed).length;
-  const pts = ns.reduce((a, n) => a + POINTS[n.grade], 0) / ns.length;
+  const mode = el.modeSel.value;          // difficulty can change mid-take (e.g. accepting the step-up offer)
+  const pts = ns.reduce((a, n) => a + pointsFor(mode, n.grade), 0) / ns.length;
   const extras = T.extrasByPass[p] || 0;
-  const score = Math.round(clamp(pts - (EXTRA_PENALTY[el.modeSel.value] ?? 5) * extras, 0, 100));
+  const score = Math.round(clamp(pts - MODES[mode].extra * extras, 0, 100));
   const perfect = ns.filter(n => n.grade === 'Perfect').length / ns.length;
   let worst = ns.find(n => n.missed) || [...ns].sort((a,b) => Math.abs(b.og) - Math.abs(a.og))[0];
   const where = spotName(T.loopStartStep + worst.rel);
   const what = worst.missed ? 'missed it' : worst.grade === 'Perfect' ? 'every note Perfect' : (worst.og < 0 ? `you rush it (${fmt(worst.o)})` : `you drag it (${fmt(worst.o)})`);
-  const mode = el.modeSel.value;          // difficulty can change mid-take (e.g. accepting the step-up offer)
   session.passes.push({score, perfect, mode});
   if (T.take) T.take.passes.push({score, perfect: +perfect.toFixed(3), extras, mode,
     notes: ns.map(n => ({ev:n.ev, rel:n.rel, voice:n.voice, grade:n.grade, gap:+n.gap.toFixed(1),
@@ -215,19 +224,34 @@ function spotName(stepAbs){
   const names = {0:'', 3:' e', 6:' &', 9:' a', 4:' trip', 8:' let'};
   return `bar ${bar + 1}, beat ${beat + 1}${names[sub] ?? ''}`;
 }
-function maybeOffer(){
-  const ps = session.passes;
-  if (ps.length < 3 || ps.length - offerDismissedAt < 3) return;
-  if (!ps.slice(-3).every(p => p.perfect >= 0.9)) return;
-  const i = MODE_ORDER.indexOf(el.modeSel.value);
-  el.offerText.textContent = '3 passes in a row at 90%+ Perfect. Ready for more?';
-  el.offerMode.hidden = i >= MODE_ORDER.length - 1;
-  if (i < MODE_ORDER.length - 1) el.offerMode.textContent = 'Switch to ' + MODES[MODE_ORDER[i + 1]].label;
+// Offers, never automatic: step up when it's consistently easy, ease off when it's consistently hard.
+// Each level has its own bar for stepping up (see MODES.up); only passes at the current level count.
+let offerAction = null;
+function showOffer(text, modeTarget, tempoDelta){
+  el.offerText.textContent = text;
+  el.offerMode.hidden = !modeTarget;
+  if (modeTarget) el.offerMode.textContent = 'Switch to ' + MODES[modeTarget].label;
+  el.offerTempo.textContent = (tempoDelta > 0 ? '+' : '−') + Math.abs(tempoDelta) + ' BPM';
+  offerAction = {modeTarget, tempoDelta};
   el.offer.hidden = false;
 }
-el.offerMode.onclick = () => { const i = MODE_ORDER.indexOf(el.modeSel.value); el.modeSel.value = MODE_ORDER[Math.min(i + 1, MODE_ORDER.length - 1)]; el.offer.hidden = true; offerDismissedAt = session.passes.length; };
-el.offerTempo.onclick = () => { el.offer.hidden = true; offerDismissedAt = session.passes.length; const run = !!T; if (run) stop(); setTempo(+el.bpmNum.value + 5); if (run) start(false); };
-el.offerNo.onclick = () => { el.offer.hidden = true; offerDismissedAt = session.passes.length; };
+function maybeOffer(){
+  const mode = el.modeSel.value, L = MODES[mode], i = MODE_ORDER.indexOf(mode);
+  const ps = session.passes, since = ps.length - offerDismissedAt;
+  const recent = n => ps.length >= n && since >= n && ps.slice(-n).every(p => p.mode === mode) ? ps.slice(-n) : null;
+  const up = recent(L.up.passes);
+  if (up && up.every(p => p.perfect >= L.up.perfect)){
+    showOffer(`${L.up.passes} passes in a row at ${Math.round(L.up.perfect * 100)}%+ Perfect. Ready for more?`, MODE_ORDER[i + 1] || null, +5);
+    return;
+  }
+  const hard = recent(3);
+  if (hard && hard.reduce((a, p) => a + p.score, 0) / 3 < 50)
+    showOffer("This one's tough right now. Ease off for a few passes?", MODE_ORDER[i - 1] || null, -10);
+}
+function closeOffer(){ el.offer.hidden = true; offerDismissedAt = session.passes.length; }
+el.offerMode.onclick = () => { if (offerAction?.modeTarget){ el.modeSel.value = offerAction.modeTarget; el.modeSel.onchange(); } closeOffer(); };
+el.offerTempo.onclick = () => { closeOffer(); const run = !!T; if (run) stop(); setTempo(+el.bpmNum.value + (offerAction?.tempoDelta ?? 5)); if (run) start(false); };
+el.offerNo.onclick = closeOffer;
 
 // Calibration by playing (quarter notes, raw offsets)
 const CAL_WARMUP = 4, CAL_TOTAL = 24;

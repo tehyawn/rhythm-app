@@ -28,12 +28,13 @@ function drawNeedle(){
   g.clearRect(0, 0, w, h);
   const now = performance.now(), dt = Math.min(0.1, (now - ND.lastFrame) / 1000); ND.lastFrame = now;
   const cx = w / 2, half = Math.max(60, Math.min(w / 2 - 92, 260)), y = 28;
-  const tw = typicalWindows(), pf = tw.perfect / tw.off, gf = tw.good / tw.off;
+  // Zones per side: Beginner and Learning are a little wider on the early side
+  const tw = typicalWindows(), pfR = tw.perfect / tw.off, gfR = tw.good / tw.off, pfL = tw.perfectE / tw.offE, gfL = tw.goodE / tw.offE;
   const X = v => cx + clamp(v, -1.12, 1.12) * half;
 
   // Zones: Off (orange) to the edges, Good (yellow), Perfect (green) in the middle
   const zone = (a, b, color, alpha) => { g.globalAlpha = alpha; g.fillStyle = getVar(color); g.fillRect(X(a), y - 4, X(b) - X(a), 8); };
-  zone(-1, 1, '--off', 0.28); zone(-gf, gf, '--ok', 0.32); zone(-pf, pf, '--good', 0.5);
+  zone(-1, 1, '--off', 0.28); zone(-gfL, gfR, '--ok', 0.32); zone(-pfL, pfR, '--good', 0.5);
   g.globalAlpha = 1;
   g.fillStyle = getVar('--muted'); g.fillRect(cx - 0.5, y - 7, 1, 14);
 
@@ -62,6 +63,7 @@ function drawNeedle(){
   g.globalAlpha = 1;
 
   // Needle colour with hysteresis, so it doesn't flicker at zone edges
+  const pf = ND.disp < 0 ? pfL : pfR, gf = ND.disp < 0 ? gfL : gfR;
   const bounds = [pf, gf, Infinity], a = Math.abs(ND.disp), margin = 0.05;
   let z = a <= pf ? 0 : a <= gf ? 1 : 2;
   if (z > ND.zone && a < bounds[ND.zone] + margin) z = ND.zone;
@@ -82,7 +84,7 @@ function drawNeedle(){
   g.textAlign = 'right'; g.fillText('◀ Rushing', cx - half - 12, y + 4);
   g.textAlign = 'left'; g.fillText('Dragging ▶', cx + half + 12, y + 4);
   g.font = '11px system-ui'; g.textAlign = 'center';
-  g.fillText('−' + tw.off.toFixed(0) + ' ms', X(-1), y + 22);
+  g.fillText('−' + tw.offE.toFixed(0) + ' ms', X(-1), y + 22);
   g.fillText('+' + tw.off.toFixed(0) + ' ms', X(1), y + 22);
   g.fillText(fresh ? `last ${needleMemory()} hits` : 'waiting for hits', cx, y + 22);
 

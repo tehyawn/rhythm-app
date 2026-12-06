@@ -13,10 +13,24 @@ const el = {};
  'offerTempo','offerNo','loopHint','summary','nudge','sScore','sScoreLabel','sCons','sPlace','sPerf','sGood','sMiss','histCanvas','padTable','progTable']
  .forEach(id => el[id] = $(id));
 
-const MODES = {beginner:{mult:2,label:'Beginner'}, learning:{mult:1.5,label:'Learning'}, practice:{mult:1,label:'Practice'}, performance:{mult:0.75,label:'Performance'}, studio:{mult:0.5,label:'Studio'}};
+// Difficulty levels. Each is defined by a reference player's timing spread (see windowsFor), so a player
+// at that level's standard gets similar results at every tempo and note value:
+//   f      spread relative to a professional drummer      k      tightness relative to that spread
+//   early  extra room on the early side (new players naturally anticipate the click)
+//   cap    largest Perfect window (ms), keeps the top levels demanding at slow tempos
+//   points for Perfect, Good, Off (near-misses earn less as the level rises)
+//   extra  points lost per extra hit   grace  loop-restart allowance on the first note of a pass
+//   up     when to offer the next level: this many passes in a row at this Perfect share
+const MODES = {
+  beginner:    {label:'Beginner',    f:3.4, k:1.00, early:1.20, cap:45, points:[100, 80, 50], extra:2, grace:1.30, up:{passes:3, perfect:0.75}},
+  learning:    {label:'Learning',    f:2.4, k:1.00, early:1.10, cap:32, points:[100, 75, 40], extra:3, grace:1.20, up:{passes:3, perfect:0.80}},
+  practice:    {label:'Practice',    f:1.8, k:1.00, early:1.00, cap:22, points:[100, 70, 30], extra:5, grace:1.15, up:{passes:3, perfect:0.85}},
+  performance: {label:'Performance', f:1.3, k:0.95, early:1.00, cap:16, points:[100, 55, 15], extra:6, grace:1.10, up:{passes:5, perfect:0.90}},
+  studio:      {label:'Studio',      f:1.0, k:0.85, early:1.00, cap:12, points:[100, 40,  0], extra:8, grace:1.00, up:{passes:5, perfect:0.90}},
+};
 const MODE_ORDER = ['beginner','learning','practice','performance','studio'];
-const EXTRA_PENALTY = {beginner:2};   // points lost per extra hit (5 unless listed)
-const POINTS = {Perfect:100, Good:70, Off:30, Miss:0};
+const POINTS = {Perfect:100, Good:70, Off:30, Miss:0};   // neutral scale, used to rank weak spots in review
+const pointsFor = (mode, grade) => { const p = (MODES[mode] || MODES.practice).points; return grade === 'Perfect' ? p[0] : grade === 'Good' ? p[1] : grade === 'Off' ? p[2] : 0; };
 
 let ctx = null, midi = null, midiReady = false;
 let pattern = PATTERNS[0];

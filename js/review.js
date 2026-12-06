@@ -3,7 +3,7 @@
 'use strict';
 const TAKES_KEY = 'dtp-takes', KEEP_UNSTARRED = 10, KEEP_STARRED = 50;
 // Bump when grading rules change, so old takes can later be re-scored with the current rules.
-const SCORING_VERSION = 3;
+const SCORING_VERSION = 4;   // 4: difficulty levels recalibrated (spread model, per-level points)
 
 // =====================================================================
 // Recording and storage
