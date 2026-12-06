@@ -90,9 +90,9 @@ function drawBeat(bar, beat, stepX, yTop, ink){
   if (!twoVoice) return drawVoice(all, 'up', bar, beat, stepX, yTop, ink, {fullRest:true, restShift:0});
   const split = keep => all.map(e => ({...e, voices: e.voices.filter(keep)})).filter(e => e.voices.length);
   const hands = split(v => !FOOT.has(v)), feet = split(v => FOOT.has(v));
-  // Both voices show their rests, including whole-beat quarter rests: hands' rests sit high, feet's low
-  return drawVoice(hands, 'up', bar, beat, stepX, yTop, ink, {fullRest:true, restShift:-SP})
-       + drawVoice(feet, 'down', bar, beat, stepX, yTop, ink, {fullRest:true, restShift:1.5 * SP});
+  // Both voices show all their rests, kept out of the other voice's way: hands' rests sit high, feet's low
+  return drawVoice(hands, 'up', bar, beat, stepX, yTop, ink, {fullRest:true, restShift:-1.9 * SP})
+       + drawVoice(feet, 'down', bar, beat, stepX, yTop, ink, {fullRest:true, restShift:2.4 * SP});
 }
 function drawVoice(evs, dir, bar, beat, stepX, yTop, ink, {fullRest, restShift}){
   const base = bar * pattern.beats * 12 + beat * 12;
@@ -107,9 +107,7 @@ function drawVoice(evs, dir, bar, beat, stepX, yTop, ink, {fullRest, restShift})
   if (!triplet){
     const u = pos.map(p => p / 3);
     const lead = u.length ? u[0] : 4;
-    // A whole-beat (quarter) rest is tall, so in two-voice notation it moves further out of the other voice's way
-    const qShift = lead === 4 && restShift ? Math.sign(restShift) * 0.9 * SP : 0;
-    if (lead > 0 && (lead < 4 || fullRest)) s += restSvg(stepX(beat * 12) + 2, yTop, lead === 4 ? 4 : lead, ink, restShift + qShift);
+    if (lead > 0 && (lead < 4 || fullRest)) s += restSvg(stepX(beat * 12) + 2, yTop, lead === 4 ? 4 : lead, ink, restShift);
     durs = u.map((v, i) => (i + 1 < u.length ? u[i + 1] : 4) - v);
   } else {
     const slots = pos.map(p => p / 4);
