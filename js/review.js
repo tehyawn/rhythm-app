@@ -158,6 +158,7 @@ function startReplay(id){
   const take = loadTakes().find(t => t.id === id);
   if (!take || !take.passes.length) return;
   if (T) stop(); if (G) endGame();
+  if (R) endReplay();            // only one replay at a time: silence the one already playing
   if (!showTakePattern(take)) return;
   loopA = take.loopA; loopB = take.loopB; renderNotation(); resetNotePaint();
   const stepDur = 60 / take.tempo / 12, loopSteps = (take.loopB - take.loopA + 1) * take.beats * 12, loopDur = loopSteps * stepDur;
