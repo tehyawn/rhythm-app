@@ -15,7 +15,7 @@ function newTake(p, tempo){
     // A copy of the exercise, so the take still makes sense if the exercise is edited later
     pattern: {beats:p.beats, bars:p.bars, steps:p.steps, kit:p.kit, sticking:p.sticking},
     scoringVersion: SCORING_VERSION,
-    beats: p.beats, tempo, mode: el.modeSel.value, feel: el.feel.checked, matchPads: el.matchPads.checked,
+    beats: p.beats, tempo, mode: el.modeSel.value, matchPads: el.matchPads.checked,
     latency: totalLatency(), listen: el.listenSel.value, loopA, loopB,
     passes: [], hits: [], starred: false,
   };
@@ -157,7 +157,7 @@ let R = null;
 function startReplay(id){
   const take = loadTakes().find(t => t.id === id);
   if (!take || !take.passes.length) return;
-  if (T) stop(); if (G) endGame();
+  if (T) stop();
   if (R) endReplay();            // only one replay at a time: silence the one already playing
   if (!showTakePattern(take)) return;
   loopA = take.loopA; loopB = take.loopB; renderNotation(); resetNotePaint();

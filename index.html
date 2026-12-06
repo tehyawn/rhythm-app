@@ -56,7 +56,6 @@
       <option value="performance">Performance (×0.75): gig-ready</option>
       <option value="studio">Studio (×0.5): recording-session tight</option>
     </select>
-    <label class="check"><input id="feel" type="checkbox"> Feel mode: grade against my own average</label>
     <label class="check"><input id="matchPads" type="checkbox"> Score each pad separately (kit grooves)</label>
     <label class="check"><input id="subClick" type="checkbox"> Click the subdivisions too</label>
     <label class="check"><input id="countIn" type="checkbox" checked> One-bar count-in</label>
@@ -72,34 +71,6 @@
       <button id="startBtn" class="primary" style="flex:1">Start</button>
       <button id="resetBtn">Reset stats</button>
     </div>
-  </div>
-
-  <div class="panel">
-    <h2>Tap tempo &amp; count-off</h2>
-    <select id="tapSel">
-      <option value="off">Off</option>
-      <option value="set">Strike the pad to set the tempo</option>
-      <option value="count2">Count me in: 2 strikes</option>
-      <option value="countbar">Count me in: one bar of strikes</option>
-    </select>
-    <div id="tapScale" class="btns" hidden><button id="tapHalf" class="small">½ tempo</button><button id="tapDouble" class="small">×2 tempo</button><span class="note" style="margin:0;align-self:center">Tapped 8ths by mistake?</span></div>
-    <p class="note">Works while stopped. Strikes under 0.1 s apart count once; a 2-second pause starts over. Counting in replaces the count-in: the exercise starts on the next beat.</p>
-  </div>
-
-  <div class="panel">
-    <h2>Games</h2>
-    <label for="gameTarget" style="margin-top:0">Target tempo (BPM)</label>
-    <input id="gameTarget" type="number" min="30" max="300" value="100">
-    <div class="btns">
-      <button id="memBtn" style="flex:1">Tempo memory</button>
-      <button id="driftBtn" style="flex:1">Drift check</button>
-    </div>
-    <div id="gameBox" class="measure" hidden>
-      <div id="gameText"></div>
-      <canvas id="gameCanvas" height="120" style="margin-top:10px" hidden></canvas>
-      <div class="btns" id="gameBtns"></div>
-    </div>
-    <p class="note"><b>Tempo memory:</b> strike the target tempo 8 times with no click. <b>Drift check:</b> play quarter notes; the click stops after 2 bars and you keep going for 8 more.</p>
   </div>
 
   <div class="panel">
@@ -184,7 +155,6 @@
 <script src="js/latency.js"></script>
 <script src="js/midi.js"></script>
 <script src="js/needle.js"></script>
-<script src="js/tap.js"></script>
 <script src="js/review.js"></script>
 <script src="js/main.js"></script>
 </body>

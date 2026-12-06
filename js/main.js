@@ -28,12 +28,10 @@ window.addEventListener('keydown', e => {
   if (e.code === 'Space' && !e.repeat && !typing){
     e.preventDefault(); if (document.activeElement.blur) document.activeElement.blur();
     if (R) endReplay('Replay stopped.');
-    else if (G){ endGame(); el.gameBox.hidden = true; showBig('Ready', '', 'Press Start or Space', 0); }
     else T ? stop() : start(false);          // start() also closes the summary card
   } else if (e.code === 'Escape'){
     if (cardOpen()) closeCard();
     else if (R) endReplay('Replay stopped.');
-    else if (G){ endGame(); el.gameBox.hidden = true; showBig('Ready', '', 'Press Start or Space', 0); }
   } else if (e.code === 'KeyJ' && !e.repeat && !typing){
     if (ctx) onHit(e.timeStamp, 0, 100);
   }

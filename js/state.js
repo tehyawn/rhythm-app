@@ -6,8 +6,8 @@
 // =====================================================================
 const $ = id => document.getElementById(id);
 const el = {};
-['connectBtn','inputSel','midiStatus','btNote','patSel','genBox','genBtn','bpmNum','bpm','listenSel','tapSel','tapScale','tapHalf','tapDouble',
- 'gameTarget','memBtn','driftBtn','gameBox','gameText','gameCanvas','gameBtns','takesTable','cardWrap','card','modeSel','feel','matchPads',
+['connectBtn','inputSel','midiStatus','btNote','patSel','genBox','genBtn','bpmNum','bpm','listenSel',
+ 'takesTable','cardWrap','card','modeSel','matchPads',
  'subClick','countIn','vol','volVal','pbVol','pbVolVal','startBtn','resetBtn','measureBtn','padMeasureBtn','measureBox','mStep','mText','mGo','mCancel','autoBtn','calBtn','lat','latShow',
  'calMsg','beatLights','gradeRow','lastLabel','arrowL','arrowR','lastMs','lastPad','needle','notation','passLine','offer','offerText','offerMode',
  'offerTempo','offerNo','loopHint','summary','nudge','sScore','sScoreLabel','sCons','sPlace','sPerf','sGood','sMiss','histCanvas','padTable','progTable']
@@ -49,7 +49,7 @@ const fmt = ms => (ms > 0 ? '+' : ms < 0 ? '−' : '') + Math.abs(ms).toFixed(1)
 const GRADE_COLOR = g => getVar({Perfect:'--good', Good:'--ok', Off:'--off', Miss:'--bad'}[g]);
 
 function newSession(){
-  session = {hits:[], misses:0, extras:0, passes:[], feelBuf:[]};
+  session = {hits:[], misses:0, extras:0, passes:[]};
 }
 newSession();
 

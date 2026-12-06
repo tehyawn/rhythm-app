@@ -111,7 +111,6 @@ function frame(){
     }
   }
   if (R) replayFrame();
-  if (G) driftFrame();
   drawNeedle();
   requestAnimationFrame(frame);
 }
@@ -127,7 +126,7 @@ function endOfSessionChecks(take){
       notes.push(`Your average placement moved ${Math.abs(s.mean - last).toFixed(0)} ms since last session (${fmt(last)} → ${fmt(s.mean)}). Did your setup change? If so, re-measure latency.`);
     try { localStorage.setItem('dtp-lastPlacement', JSON.stringify(s.mean)); } catch(e) {}
     // Steadily late on headphones or desk speakers: speaker distance may be the cause
-    if (s.mean > 8 && !el.feel.checked && (el.listenSel.value === 'headphones' || el.listenSel.value === 'desk'))
+    if (s.mean > 8 && (el.listenSel.value === 'headphones' || el.listenSel.value === 'desk'))
       notes.push(`You sat a steady ${s.mean.toFixed(0)} ms behind the click. If you're listening on speakers across the room, set "How do you listen?" to Room speakers: distance alone can add 5–10 ms.`);
   }
   el.nudge.hidden = !notes.length; el.nudge.textContent = notes.join(' ');

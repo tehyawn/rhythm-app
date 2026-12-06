@@ -2,7 +2,7 @@
 
 A browser-based rhythm practice tool for drummers. Connect an e-kit or pad over USB MIDI, choose an exercise, and get real-time timing feedback on drum notation.
 
-This is the v3 prototype: notation and grading from v2, plus tap tempo and count-off, two timing games (tempo memory, drift check), an adaptive rush/drag needle, and review (every take recorded, a summary card with a pass-by-pass heatmap, replay, and "Practise this").
+This is the v3 prototype: notation and grading from v2, plus an adaptive rush/drag needle, a click and playback mixer, and review (every take recorded, a summary card with a pass-by-pass heatmap, replay with sound, and "Practise this").
 
 ## Run it on your computer
 
@@ -45,7 +45,6 @@ To update the site later, upload the changed files the same way. The site refres
 | `js/latency.js` | Latency tools: quick estimate, mic measurement, pad loopback |
 | `js/midi.js` | MIDI input |
 | `js/needle.js` | Adaptive rush/drag needle |
-| `js/tap.js` | Tap tempo, count-off, tempo memory and drift check games |
 | `js/review.js` | Take recording, summary card, heatmap, replay, Practise this |
 | `js/main.js` | Controls and start-up |
 

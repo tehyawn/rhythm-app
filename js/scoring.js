@@ -27,11 +27,10 @@ function gradeOf(ms, w){
 let schedTimer = null;
 const visualQueue = [];
 function measuring(){ return !!(M && (M.rec || M.listening || M.padListening)); }
-function start(isCal, opts = {}){
+function start(isCal){
   if (measuring()) return;
   ensureAudio();
   if (T) stop();
-  if (G) endGame();
   if (R) endReplay();
   if (cardOpen()) closeCard();
   const p = isCal ? makePattern('cal','','Calibration',4,4,{S:'x---x---x---x---'}) : pattern;
@@ -52,9 +51,8 @@ function start(isCal, opts = {}){
     le.gap = gs * stepDur * 1000;
     le.first = le.rel === rels[0];
   });
-  const counted = opts.playStart != null;              // the player counted themselves in on the pad
-  const countBeats = counted ? 0 : (el.countIn.checked || isCal) ? p.beats : 0;
-  const countStart = counted ? opts.playStart : ctx.currentTime + 0.15;
+  const countBeats = (el.countIn.checked || isCal) ? p.beats : 0;
+  const countStart = ctx.currentTime + 0.15;
   const subStep = evs.some(e => e.step % 3 !== 0) ? 4 : 6;
   T = {p, isCal, tempo, beatDur, stepDur, barSteps, loopStartStep, loopSteps, loopEvents, countStart,
        playStart: countStart + countBeats * beatDur, countBeats, k:0, subStep, pass:-1, notes:[], soft:null, calHits:[], donePasses:new Set(), extrasByPass:{}};
@@ -66,7 +64,7 @@ function start(isCal, opts = {}){
   scheduler(); schedTimer = setInterval(scheduler, 25);
   buildLights();
   setRunningUI(true);
-  if (!isCal){ resetNotePaint(); if (counted) showBig('Go', getVar('--good'), 'Counted in from your strikes', 0); else showBig(countBeats ? 'Count-in' : 'Go', '', 'Listen for the click…'); }
+  if (!isCal){ resetNotePaint(); showBig(countBeats ? 'Count-in' : 'Go', '', 'Listen for the click…'); }
 }
 function stop(){
   if (!T) return;
@@ -113,8 +111,7 @@ function nowHeard(){ return perfToAudio(performance.now()) - totalLatency() / 10
 function onHit(perfMs, note, vel){
   if (M && M.step === 2 && M.listening){ measureHit(perfMs); return; }
   if (M && M.padListening){ padHit(perfMs); return; }
-  if (G){ gameHit(perfMs); return; }
-  if (!T){ if (tapActive()) tapHit(perfMs); return; }
+  if (!T) return;
   const heard = perfToAudio(perfMs);
   if (T.isCal){ calHit(heard); return; }
   if (note === 44 && !events.some(e => e.voices.includes('HP'))) return;  // ignore hi-hat pedal chicks
@@ -158,18 +155,15 @@ function applyHit(t, note, vel, voice){
     return;
   }
   const o = (t - n.t) * 1000;
-  const fb = session.feelBuf;
-  const feelMean = fb.length >= 4 ? fb.reduce((a,b) => a + b, 0) / fb.length : 0;
-  const og = el.feel.checked ? o - feelMean : o;
+  const og = o;   // graded offset (kept separate from o so stored takes keep the same shape)
   const w = windowsFor(n);
   const grade = gradeOf(og, w);
   Object.assign(n, {resolved:true, hitT:t, o, og, grade, vel, midi:note});
-  fb.push(o); if (fb.length > 16) fb.shift();
   session.hits.push({t, o, og, grade, note, vel, gap:n.gap, beatMs:T.beatDur * 1000});
   const color = GRADE_COLOR(grade);
   paintResult(n, color, clamp(og / n.gap * 40, -14, 14));
   needleHit(og / w.off, grade);
-  showBig(grade, color, `${fmt(o)} · ${Math.abs(o) < 0.5 ? 'dead on' : o < 0 ? 'early' : 'late'}${el.feel.checked ? ` (${fmt(og)} vs your average)` : ''}`, grade === 'Perfect' ? 0 : Math.sign(og));
+  showBig(grade, color, `${fmt(o)} · ${Math.abs(o) < 0.5 ? 'dead on' : o < 0 ? 'early' : 'late'}`, grade === 'Perfect' ? 0 : Math.sign(og));
   el.lastPad.textContent = `${padName(note)} · velocity ${vel} · Perfect window ±${w.perfect.toFixed(1)} ms`;
   checkPass(n.pass);
   updateStats();
