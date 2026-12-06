@@ -13,8 +13,9 @@ const el = {};
  'offerTempo','offerNo','loopHint','summary','nudge','sScore','sCons','sPlace','sPerf','sGood','sMiss','histCanvas','padTable','progTable']
  .forEach(id => el[id] = $(id));
 
-const MODES = {learning:{mult:1.5,label:'Learning'}, practice:{mult:1,label:'Practice'}, performance:{mult:0.75,label:'Performance'}, studio:{mult:0.5,label:'Studio'}};
-const MODE_ORDER = ['learning','practice','performance','studio'];
+const MODES = {beginner:{mult:2,label:'Beginner'}, learning:{mult:1.5,label:'Learning'}, practice:{mult:1,label:'Practice'}, performance:{mult:0.75,label:'Performance'}, studio:{mult:0.5,label:'Studio'}};
+const MODE_ORDER = ['beginner','learning','practice','performance','studio'];
+const EXTRA_PENALTY = {beginner:2};   // points lost per extra hit (5 unless listed)
 const POINTS = {Perfect:100, Good:70, Off:30, Miss:0};
 
 let ctx = null, midi = null, midiReady = false;

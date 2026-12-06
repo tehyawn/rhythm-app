@@ -12,7 +12,8 @@ function windowsFor(n){
   const search = Math.min(0.45 * g, 150);
   const perfect = Math.max(clamp(0.08 * g, 5, 15) * m, absMin);
   const good = Math.max(clamp(0.20 * g, 12, 35) * m, perfect + 3, 8 + btFloor);
-  const off = Math.min(Math.max(clamp(0.35 * g, 20, 60) * m, good + 3), search);
+  let off = Math.min(Math.max(clamp(0.35 * g, 20, 60) * m, good + 3), search);
+  if (el.modeSel.value === 'beginner') off = search;     // beginners: any hit near the right note counts, at worst as Off
   return {perfect, good, off, search};
 }
 function gradeOf(ms, w){
@@ -199,7 +200,7 @@ function checkPass(p){
   session.misses += ns.filter(n => n.missed).length;
   const pts = ns.reduce((a, n) => a + POINTS[n.grade], 0) / ns.length;
   const extras = T.extrasByPass[p] || 0;
-  const score = Math.round(clamp(pts - 5 * extras, 0, 100));
+  const score = Math.round(clamp(pts - (EXTRA_PENALTY[el.modeSel.value] ?? 5) * extras, 0, 100));
   const perfect = ns.filter(n => n.grade === 'Perfect').length / ns.length;
   let worst = ns.find(n => n.missed) || [...ns].sort((a,b) => Math.abs(b.og) - Math.abs(a.og))[0];
   const where = spotName(T.loopStartStep + worst.rel);
@@ -229,7 +230,7 @@ function maybeOffer(){
   if (i < MODE_ORDER.length - 1) el.offerMode.textContent = 'Switch to ' + MODES[MODE_ORDER[i + 1]].label;
   el.offer.hidden = false;
 }
-el.offerMode.onclick = () => { const i = MODE_ORDER.indexOf(el.modeSel.value); el.modeSel.value = MODE_ORDER[Math.min(i + 1, 3)]; el.offer.hidden = true; offerDismissedAt = session.passes.length; };
+el.offerMode.onclick = () => { const i = MODE_ORDER.indexOf(el.modeSel.value); el.modeSel.value = MODE_ORDER[Math.min(i + 1, MODE_ORDER.length - 1)]; el.offer.hidden = true; offerDismissedAt = session.passes.length; };
 el.offerTempo.onclick = () => { el.offer.hidden = true; offerDismissedAt = session.passes.length; const run = !!T; if (run) stop(); setTempo(+el.bpmNum.value + 5); if (run) start(false); };
 el.offerNo.onclick = () => { el.offer.hidden = true; offerDismissedAt = session.passes.length; };
 

@@ -20,7 +20,8 @@ el.patSel.onchange = () => {
   buildLights();
 };
 el.genBtn.onclick = () => { setPattern(generatePattern()); buildLights(); };
-el.modeSel.onchange = () => { drawHist(); el.modeSel.blur(); };
+el.modeSel.onchange = () => { drawHist(); el.modeSel.blur(); try { localStorage.setItem('dtp-mode', el.modeSel.value); } catch(e) {} };
+try { const m = localStorage.getItem('dtp-mode'); if (m && MODES[m]) el.modeSel.value = m; } catch(e) {}
 window.addEventListener('keydown', e => {
   const tag = document.activeElement.tagName;
   const typing = tag === 'INPUT' && document.activeElement.type === 'number';
