@@ -153,21 +153,35 @@ function startReplay(id){
   if (T) stop(); if (G) endGame();
   if (!showTakePattern(take)) return;
   loopA = take.loopA; loopB = take.loopB; renderNotation(); resetNotePaint();
-  const stepDur = 60 / take.tempo / 12, loopSteps = (take.loopB - take.loopA + 1) * take.beats * 12;
-  R = {take, t0: performance.now(), stepDur, loopSteps, loopDur: loopSteps * stepDur, loopStartStep: take.loopA * take.beats * 12, pass:-1, shown:new Set()};
+  const stepDur = 60 / take.tempo / 12, loopSteps = (take.loopB - take.loopA + 1) * take.beats * 12, loopDur = loopSteps * stepDur;
+  // Sound: every recorded hit (extras included) through the Playback fader, plus the click through the Click fader.
+  // Both go through one extra gain so stopping the replay silences anything already scheduled.
+  ensureAudio();
+  const end = take.passes.length * loopDur, lead = Math.max(0, -Math.min(0, ...take.hits.map(h => h.t)));
+  const base = ctx.currentTime + 0.3 + lead;
+  const stopper = ctx.createGain(), clickStop = ctx.createGain();
+  stopper.connect(playbackBus); clickStop.connect(clickBus);      // each keeps its own fader
+  for (const h of take.hits) if (h.t < end + 0.2) drumSound(base + h.t, h.note, h.vel, stopper);
+  const beat = 60 / take.tempo;
+  for (let i = 0; i * beat < end - 1e-6; i++) click(base + i * beat, i % take.beats === 0 ? 'accent' : 'beat', clickStop);
+  R = {take, base, stepDur, loopSteps, loopDur, loopStartStep: take.loopA * take.beats * 12, pass:-1, shown:new Set(), stopper, clickStop};
   el.passLine.textContent = `Replaying your take from ${new Date(take.date).toLocaleTimeString([], {timeStyle:'short'})}. Press Space or Esc to stop.`;
   el.startBtn.textContent = 'Stop replay'; el.startBtn.className = 'stop';
 }
 function endReplay(msg){
   if (!R) return;
+  for (const g of [R.stopper, R.clickStop]){ g.gain.setTargetAtTime(0, ctx.currentTime, 0.01); setTimeout(() => g.disconnect(), 200); }
   R = null;
   const ph = $('playhead'); if (ph) ph.setAttribute('opacity', 0);
   el.startBtn.textContent = 'Start'; el.startBtn.className = 'primary';
   if (msg) el.passLine.textContent = msg;
 }
 function replayFrame(){
-  const tau = (performance.now() - R.t0) / 1000, pass = Math.floor(tau / R.loopDur);
-  if (pass >= R.take.passes.length){ endReplay(`Replay finished: ${R.take.passes.length} passes.`); return; }
+  // Follow the audio clock so the notation stays in step with what you hear
+  const tau = perfToAudio(performance.now()) - R.base;
+  if (tau < 0) return;
+  const pass = Math.floor(tau / R.loopDur);
+  if (pass >= R.take.passes.length){ if (tau > R.take.passes.length * R.loopDur + 1.2) endReplay(`Replay finished: ${R.take.passes.length} passes.`); return; }
   if (pass !== R.pass){
     R.pass = pass; R.shown.clear();
     events.forEach((e, i) => paintNote(i, e.voices, '#1d232b', 0, 0.35));

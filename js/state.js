@@ -8,7 +8,7 @@ const $ = id => document.getElementById(id);
 const el = {};
 ['connectBtn','inputSel','midiStatus','btNote','patSel','genBox','genBtn','bpmNum','bpm','listenSel','tapSel','tapScale','tapHalf','tapDouble',
  'gameTarget','memBtn','driftBtn','gameBox','gameText','gameCanvas','gameBtns','takesTable','cardWrap','card','modeSel','feel','matchPads',
- 'subClick','countIn','vol','startBtn','resetBtn','measureBtn','padMeasureBtn','measureBox','mStep','mText','mGo','mCancel','autoBtn','calBtn','lat','latShow',
+ 'subClick','countIn','vol','volVal','pbVol','pbVolVal','startBtn','resetBtn','measureBtn','padMeasureBtn','measureBox','mStep','mText','mGo','mCancel','autoBtn','calBtn','lat','latShow',
  'calMsg','beatLights','gradeRow','lastLabel','arrowL','arrowR','lastMs','lastPad','needle','notation','passLine','offer','offerText','offerMode',
  'offerTempo','offerNo','loopHint','summary','nudge','sScore','sCons','sPlace','sPerf','sGood','sMiss','histCanvas','padTable','progTable']
  .forEach(id => el[id] = $(id));
@@ -55,10 +55,31 @@ newSession();
 // =====================================================================
 // Audio clock
 // =====================================================================
+// Two mixer buses, so the faders change the level of sounds that are already scheduled.
+let clickBus = null, playbackBus = null, noiseBuf = null;
+const faderGain = v => (v / 100) ** 2;            // a fader feels more natural on a squared curve
 function ensureAudio(){
   if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)({latencyHint:'interactive'});
   if (ctx.state === 'suspended') ctx.resume();
+  if (!clickBus){
+    clickBus = ctx.createGain(); clickBus.gain.value = faderGain(+el.vol.value); clickBus.connect(ctx.destination);
+    playbackBus = ctx.createGain(); playbackBus.gain.value = faderGain(+el.pbVol.value); playbackBus.connect(ctx.destination);
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
 }
+function setFader(input, label, bus, key){
+  label.textContent = input.value + '%';
+  if (bus) bus.gain.setTargetAtTime(faderGain(+input.value), ctx.currentTime, 0.02);
+  try { localStorage.setItem(key, input.value); } catch(e) {}
+}
+try {
+  const v = localStorage.getItem('dtp-vol'), p = localStorage.getItem('dtp-pbvol');
+  if (v != null) el.vol.value = v; if (p != null) el.pbVol.value = p;
+} catch(e) {}
+el.volVal.textContent = el.vol.value + '%'; el.pbVolVal.textContent = el.pbVol.value + '%';
+el.vol.oninput = () => setFader(el.vol, el.volVal, clickBus, 'dtp-vol');
+el.pbVol.oninput = () => setFader(el.pbVol, el.pbVolVal, playbackBus, 'dtp-pbvol');
 // Map a performance.now() timestamp onto the audio clock, in "when you hear it" terms.
 function perfToAudio(perfMs){
   if (ctx.getOutputTimestamp){
@@ -67,15 +88,33 @@ function perfToAudio(perfMs){
   }
   return ctx.currentTime - (performance.now() - perfMs) / 1000;
 }
-function click(time, kind){
-  const vol = el.vol.value / 100;
+function click(time, kind, out = clickBus){
   const osc = ctx.createOscillator(), gain = ctx.createGain();
   osc.frequency.value = kind === 'accent' ? 1760 : kind === 'beat' ? 1175 : 880;
-  const peak = (kind === 'sub' ? 0.35 : 1) * vol;
+  const peak = kind === 'sub' ? 0.35 : 1;
   gain.gain.setValueAtTime(0.0001, time);
-  gain.gain.exponentialRampToValueAtTime(Math.max(peak, 0.0002), time + 0.001);
+  gain.gain.exponentialRampToValueAtTime(peak, time + 0.001);
   gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.05);
-  osc.connect(gain).connect(ctx.destination);
+  osc.connect(gain).connect(out);
   osc.start(time); osc.stop(time + 0.06);
+}
+// Simple synthesized drum sounds for replaying takes, chosen by pad and scaled by velocity.
+function drumSound(time, note, vel, out = playbackBus){
+  const v = NOTE_TO_VOICE[note] || 'S', level = Math.max(0.05, (vel / 127) ** 1.5);
+  const env = (node, peak, decay) => { const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, time);
+    g.gain.exponentialRampToValueAtTime(peak * level, time + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, time + decay);
+    node.connect(g).connect(out); return g; };
+  const noise = (type, freq, q, peak, decay) => { const s = ctx.createBufferSource(); s.buffer = noiseBuf;
+    const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+    s.connect(f); env(f, peak, decay); s.start(time); s.stop(time + decay + 0.02); };
+  const tone = (from, to, peak, decay) => { const o = ctx.createOscillator(); o.frequency.setValueAtTime(from, time);
+    o.frequency.exponentialRampToValueAtTime(to, time + decay * 0.6); env(o, peak, decay); o.start(time); o.stop(time + decay + 0.02); };
+  if (v === 'K') tone(140, 48, 1.0, 0.32);
+  else if (v === 'H') noise('highpass', 7000, 0.7, 0.5, 0.05);
+  else if (v === 'HP') noise('highpass', 6000, 0.7, 0.35, 0.04);
+  else if (v === 'C') noise('highpass', 4500, 0.5, 0.45, 1.1);
+  else if (v === 'R') { noise('bandpass', 6500, 1.2, 0.4, 0.5); tone(3200, 3100, 0.05, 0.4); }
+  else if (v === 'T1' || v === 'T2' || v === 'T3') { const f = {T1:230, T2:180, T3:130}[v]; tone(f * 1.3, f, 0.8, 0.35); }
+  else { noise('bandpass', 1900, 0.8, 0.9, 0.16); tone(220, 160, 0.45, 0.09); }   // snare / pad
 }
 
