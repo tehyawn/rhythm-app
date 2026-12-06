@@ -9,8 +9,8 @@ const el = {};
 ['connectBtn','inputSel','midiStatus','btNote','patSel','genBox','genBtn','bpmNum','bpm','listenSel',
  'takesTable','cardWrap','card','modeSel','matchPads',
  'subClick','countIn','vol','volVal','pbVol','pbVolVal','startBtn','resetBtn','measureBtn','padMeasureBtn','measureBox','mStep','mText','mGo','mCancel','autoBtn','calBtn','lat','latShow',
- 'calMsg','beatLights','gradeRow','lastLabel','arrowL','arrowR','lastMs','lastPad','needle','notation','passLine','offer','offerText','offerMode',
- 'offerTempo','offerNo','loopHint','summary','nudge','sScore','sScoreLabel','sCons','sPlace','sPerf','sGood','sMiss','histCanvas','padTable','progTable']
+ 'calMsg','beatLights','gradeRow','lastLabel','arrowL','arrowR','lastMs','lastPad','needle','notation','passLine','offer','offerText','offerBtns','tempoStrip','tempoHint',
+ 'loopHint','summary','nudge','sScore','sScoreLabel','sCons','sPlace','sPerf','sGood','sMiss','histCanvas','padTable','progTable']
  .forEach(id => el[id] = $(id));
 
 // Difficulty levels. Each is defined by a reference player's timing spread (see windowsFor), so a player

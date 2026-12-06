@@ -52,6 +52,8 @@
   .passline b{font-variant-numeric:tabular-nums}
   .offer{margin-top:10px;padding:10px 12px;border-radius:8px;background:#16301f;border:1px solid #2a5a3b;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
   .offer span{flex:1;min-width:200px}
+  .offerbtns{display:flex;gap:8px;flex-wrap:wrap}
+  .tempostrip{height:5px;border-radius:3px;margin:3px 8px 0;opacity:.85}
   .summary{font-size:18px;font-weight:600;margin:2px 0 10px}
   .nudge{margin:8px 0;padding:8px 12px;border-radius:8px;background:#33291a;border:1px solid #6b5426;color:#f6dca3;font-size:13px}
   .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:10px}

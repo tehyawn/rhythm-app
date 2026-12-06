@@ -10,8 +10,9 @@ function buildEvents(p){
 }
 function setPattern(p){
   pattern = p; events = buildEvents(p);
-  const remembered = loadTempos()[p.id]; if (remembered) setTempo(remembered);
   loopA = 0; loopB = p.bars - 1;
+  // Last tempo used for this exercise; the first time, a musical tempo inside its easy range
+  setTempo(loadTempos()[p.id] || currentCurve().home);
   el.matchPads.checked = p.kit;
   el.genBox.hidden = p.id !== 'gen';
   newSession(); renderNotation(); updateStats(); renderProgress();
@@ -67,6 +68,7 @@ function renderNotation(){
   el.notation.innerHTML = s;
   el.notation.querySelectorAll('[data-k]').forEach(g => headMap.set(g.dataset.k, g));
   el.loopHint.textContent = (loopA === 0 && loopB === p.bars - 1) ? '' : `Looping bar${loopA === loopB ? ' ' + (loopA + 1) : 's ' + (loopA + 1) + '–' + (loopB + 1)}.`;
+  updateTempoGuide();   // the looped bars set the difficulty curve
 }
 
 function headSvg(x, y, isX){

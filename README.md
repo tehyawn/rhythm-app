@@ -2,7 +2,7 @@
 
 A browser-based rhythm practice tool for drummers. Connect an e-kit or pad over USB MIDI, choose an exercise, and get real-time timing feedback on drum notation.
 
-This is the v3 prototype: notation and grading from v2, plus an adaptive rush/drag needle, a click and playback mixer, and review (every take recorded, a summary card with a pass-by-pass heatmap, replay with sound, and "Practise this").
+This is the v3 prototype: notation and grading from v2, plus an adaptive rush/drag needle, a click and playback mixer, review (every take recorded, a summary card with a pass-by-pass heatmap, replay with sound, and "Practise this"), and tempo guidance that knows slower isn't always easier: each exercise's easiest tempos are shaded under the tempo slider, and step-up and ease-off suggestions follow them.
 
 ## Run it on your computer
 
@@ -40,7 +40,8 @@ To update the site later, upload the changed files the same way. The site refres
 | `js/data.js` | Pads, voices, built-in exercises, rhythm generator |
 | `js/state.js` | Page elements, shared state, audio clock |
 | `js/notation.js` | Exercise setup and drum notation drawing |
-| `js/scoring.js` | Grading windows, metronome and loop, hit scoring |
+| `js/scoring.js` | Grading windows, metronome and loop, hit scoring, step-up and ease-off offers |
+| `js/difficulty.js` | Difficulty across tempo: typical score per tempo, easiest range, tempo steps, tempo hint |
 | `js/display.js` | Live display, stats, charts, end-of-session checks |
 | `js/latency.js` | Latency tools: quick estimate, mic measurement, pad loopback |
 | `js/midi.js` | MIDI input |

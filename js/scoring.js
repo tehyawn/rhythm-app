@@ -208,13 +208,17 @@ function checkPass(p){
   const perfect = ns.filter(n => n.grade === 'Perfect').length / ns.length;
   let worst = ns.find(n => n.missed) || [...ns].sort((a,b) => Math.abs(b.og) - Math.abs(a.og))[0];
   const where = spotName(T.loopStartStep + worst.rel);
+  T.worstBar = worst.grade === 'Perfect' && !worst.missed ? null : Math.floor((T.loopStartStep + worst.rel) / T.barSteps);
   const what = worst.missed ? 'missed it' : worst.grade === 'Perfect' ? 'every note Perfect' : (worst.og < 0 ? `you rush it (${fmt(worst.o)})` : `you drag it (${fmt(worst.o)})`);
   session.passes.push({score, perfect, mode});
   if (T.take) T.take.passes.push({score, perfect: +perfect.toFixed(3), extras, mode,
     notes: ns.map(n => ({ev:n.ev, rel:n.rel, voice:n.voice, grade:n.grade, gap:+n.gap.toFixed(1),
       o: n.missed ? null : +n.o.toFixed(1), og: n.missed ? null : +n.og.toFixed(1), vel: n.vel ?? null}))});
   const c = score >= 85 ? '--good' : score >= 65 ? '--ok' : score >= 40 ? '--off' : '--bad';
-  el.passLine.innerHTML = `Pass ${session.passes.length}: <b style="color:var(${c})">${score}/100</b> · ${Math.round(perfect * 100)}% Perfect · ` +
+  // Outside the easy range, say what a typical score is here, so a low number at a hard tempo reads fairly
+  const cv = currentCurve(), par = cv.par(T.tempo);
+  const typical = par < cv.best - 5 ? ` <span style="color:var(--muted)">(typical here: ${Math.round(par)})</span>` : '';
+  el.passLine.innerHTML = `Pass ${session.passes.length}: <b style="color:var(${c})">${score}/100</b>${typical} · ${Math.round(perfect * 100)}% Perfect · ` +
     (worst.grade === 'Perfect' && !worst.missed ? 'every note Perfect!' : `Weakest spot: <b>${where}</b>, ${what}.`);
   maybeOffer();
 }
@@ -226,32 +230,53 @@ function spotName(stepAbs){
 }
 // Offers, never automatic: step up when it's consistently easy, ease off when it's consistently hard.
 // Each level has its own bar for stepping up (see MODES.up); only passes at the current level count.
-let offerAction = null;
-function showOffer(text, modeTarget, tempoDelta){
+// Tempo suggestions follow the exercise's difficulty curve (difficulty.js): slower is a step up where slow
+// is harder, and easing off moves toward the easy range rather than always slowing down.
+function showOffer(text, actions){
   el.offerText.textContent = text;
-  el.offerMode.hidden = !modeTarget;
-  if (modeTarget) el.offerMode.textContent = 'Switch to ' + MODES[modeTarget].label;
-  el.offerTempo.textContent = (tempoDelta > 0 ? '+' : '−') + Math.abs(tempoDelta) + ' BPM';
-  offerAction = {modeTarget, tempoDelta};
+  el.offerBtns.innerHTML = '';
+  [...actions, {label:'Not now'}].forEach((a, i) => {
+    const b = document.createElement('button');
+    b.className = 'small' + (i === 0 && a.run ? ' primary' : '');
+    b.textContent = a.label;
+    b.onclick = () => { closeOffer(); if (a.run) a.run(); };
+    el.offerBtns.appendChild(b);
+  });
   el.offer.hidden = false;
 }
+function changeTempo(bpm){ const run = !!T; if (run) stop(); setTempo(bpm); if (run) start(false); }
+function changeMode(m){ el.modeSel.value = m; el.modeSel.onchange(); }
+function loopBar(bar){ const run = !!T; if (run) stop(); loopA = loopB = bar; renderNotation(); resetNotePaint(); if (run) start(false); }
+const modeAction = m => m ? [{label:'Switch to ' + MODES[m].label, run: () => changeMode(m)}] : [];
 function maybeOffer(){
   const mode = el.modeSel.value, L = MODES[mode], i = MODE_ORDER.indexOf(mode);
   const ps = session.passes, since = ps.length - offerDismissedAt;
   const recent = n => ps.length >= n && since >= n && ps.slice(-n).every(p => p.mode === mode) ? ps.slice(-n) : null;
+  const t = T ? T.tempo : +el.bpmNum.value, c = currentCurve(), lvl = L.label;
   const up = recent(L.up.passes);
   if (up && up.every(p => p.perfect >= L.up.perfect)){
-    showOffer(`${L.up.passes} passes in a row at ${Math.round(L.up.perfect * 100)}%+ Perfect. Ready for more?`, MODE_ORDER[i + 1] || null, +5);
+    const steps = stepUpOptions(t, c).map(o => ({label: o.dir > 0 ? `${o.bpm} BPM` : `${o.bpm} BPM (slower is harder here)`, run: () => changeTempo(o.bpm)}));
+    showOffer(`${L.up.passes} passes in a row at ${Math.round(L.up.perfect * 100)}%+ Perfect. Next step?`, [...steps, ...modeAction(MODE_ORDER[i + 1])]);
     return;
   }
   const hard = recent(3);
-  if (hard && hard.reduce((a, p) => a + p.score, 0) / 3 < 50)
-    showOffer("This one's tough right now. Ease off for a few passes?", MODE_ORDER[i - 1] || null, -10);
+  if (!hard) return;
+  const avg = hard.reduce((a, p) => a + p.score, 0) / 3, par = c.par(t);
+  if (avg >= Math.min(50, par - 15)) return;          // where a typical score is low, wait until well below it
+  const e = easeOffTempo(t, c), easier = modeAction(MODE_ORDER[i - 1]);
+  const tempo = {label: e.dir > 0 ? `${e.bpm} BPM (faster is easier here)` : `${e.bpm} BPM`, run: () => changeTempo(e.bpm)};
+  const sub = subHelps(c, t) ? [{label:'Click the subdivisions', run: () => { el.subClick.checked = true; updateTempoGuide(); }}] : [];
+  if (t < c.lo){
+    showOffer(`Slow is hard on this one: a typical ${lvl} score at ${t} BPM is about ${Math.round(par)}. Make it easier for a few passes?`, [tempo, ...sub, ...easier]);
+  } else if (t > c.hi){
+    showOffer(`This is past the easiest range for this exercise (${rangeText(c)}). Ease off for a few passes?`, [tempo, ...easier]);
+  } else {
+    const wb = T ? T.worstBar : null;
+    const loop = wb != null && loopA !== loopB ? [{label:`Loop bar ${wb + 1}`, run: () => loopBar(wb)}] : [];
+    showOffer("This one's tough right now. Ease off for a few passes?", [...loop, tempo, ...easier]);
+  }
 }
 function closeOffer(){ el.offer.hidden = true; offerDismissedAt = session.passes.length; }
-el.offerMode.onclick = () => { if (offerAction?.modeTarget){ el.modeSel.value = offerAction.modeTarget; el.modeSel.onchange(); } closeOffer(); };
-el.offerTempo.onclick = () => { closeOffer(); const run = !!T; if (run) stop(); setTempo(+el.bpmNum.value + (offerAction?.tempoDelta ?? 5)); if (run) start(false); };
-el.offerNo.onclick = closeOffer;
 
 // Calibration by playing (quarter notes, raw offsets)
 const CAL_WARMUP = 4, CAL_TOTAL = 24;

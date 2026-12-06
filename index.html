@@ -47,6 +47,8 @@
     <label for="bpmNum">Tempo (BPM)</label>
     <div class="tempo"><input id="bpmNum" type="number" min="30" max="300" value="90"></div>
     <input id="bpm" type="range" min="30" max="300" value="90" style="margin-top:8px">
+    <div id="tempoStrip" class="tempostrip" title="Green: easiest tempos for this exercise at this difficulty. Red: hardest."></div>
+    <p id="tempoHint" class="note"></p>
 
     <label for="modeSel">Difficulty</label>
     <select id="modeSel">
@@ -115,7 +117,7 @@
   <div class="panel">
     <svg id="notation" viewBox="0 0 820 150" preserveAspectRatio="xMidYMin meet"></svg>
     <div class="passline" id="passLine"></div>
-    <div id="offer" class="offer" hidden><span id="offerText"></span><button id="offerMode" class="small primary"></button><button id="offerTempo" class="small">+5 BPM</button><button id="offerNo" class="small">Not now</button></div>
+    <div id="offer" class="offer" hidden><span id="offerText"></span><div id="offerBtns" class="offerbtns"></div></div>
     <p class="note legend">Click a bar to loop it; Shift-click to loop a range. Grades: <span style="color:var(--good)">Perfect</span> · <span style="color:var(--ok)">Good</span> · <span style="color:var(--off)">Off</span> · <span style="color:var(--bad)">Miss</span>. Notes slide left when early, right when late. A red × above the staff is an extra hit. <span id="loopHint"></span></p>
   </div>
 
@@ -151,6 +153,7 @@
 <script src="js/state.js"></script>
 <script src="js/notation.js"></script>
 <script src="js/scoring.js"></script>
+<script src="js/difficulty.js"></script>
 <script src="js/display.js"></script>
 <script src="js/latency.js"></script>
 <script src="js/midi.js"></script>

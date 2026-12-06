@@ -7,7 +7,7 @@
 function setTempo(v){
   v = clamp(Math.round(+v || 90), 30, 300);
   el.bpm.value = v; el.bpmNum.value = v;
-  drawHist();
+  drawHist(); updateTempoGuide();
 }
 el.bpm.oninput = () => setTempo(el.bpm.value);
 el.bpmNum.onchange = () => setTempo(el.bpmNum.value);
@@ -19,8 +19,9 @@ el.patSel.onchange = () => {
   setPattern(v === 'gen' ? (generated || generatePattern()) : PATTERNS.find(p => p.id === v));
   buildLights();
 };
+el.subClick.onchange = updateTempoGuide;
 el.genBtn.onclick = () => { setPattern(generatePattern()); buildLights(); };
-el.modeSel.onchange = () => { drawHist(); el.modeSel.blur(); try { localStorage.setItem('dtp-mode', el.modeSel.value); } catch(e) {} };
+el.modeSel.onchange = () => { drawHist(); updateTempoGuide(); el.modeSel.blur(); try { localStorage.setItem('dtp-mode', el.modeSel.value); } catch(e) {} };
 try { const m = localStorage.getItem('dtp-mode'); if (m && MODES[m]) el.modeSel.value = m; } catch(e) {}
 window.addEventListener('keydown', e => {
   const tag = document.activeElement.tagName;

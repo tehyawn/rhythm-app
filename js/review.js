@@ -69,14 +69,23 @@ function analyseTake(take){
   const third = Math.max(1, Math.floor(scores.length / 3));
   const early = avg(scores.slice(0, third)), late = avg(scores.slice(-third));
   // One plain-language coaching line, most useful first
+  const mode = take.passes.at(-1).mode || take.mode;
+  const tc = curveFor(take.pattern || PATTERNS.find(x => x.id === take.patternId) || pattern, take.loopA, take.loopB, mode, false);
   let coach;
   const voiceName = weak.voice !== 'A' && VOICE[weak.voice] ? ` on the ${VOICE[weak.voice].name.toLowerCase()}` : '';
-  if (weak.missRate >= 0.3) coach = `You miss ${weak.spot.label}${voiceName} ${Math.round(weak.missRate * 100)}% of the time. Loop it slowly until it's automatic.`;
+  if (weak.missRate >= 0.3) coach = `You miss ${weak.spot.label}${voiceName} ${Math.round(weak.missRate * 100)}% of the time. Loop just that spot until it's automatic.`;
   else if (Math.abs(weak.meanOg) >= 8 && weak.points < 85) coach = `You ${weak.meanOg < 0 ? 'rush' : 'drag'} ${weak.spot.label}${voiceName} by about ${Math.abs(weak.meanOg).toFixed(0)} ms on average.`;
   else if (all.length >= 8 && Math.abs(mean) >= 6) coach = `Overall you sit about ${Math.abs(mean).toFixed(0)} ms ${mean < 0 ? 'ahead of' : 'behind'} the click. Try to land right with it.`;
   else if (scores.length >= 6 && early - late >= 10) coach = `Your score dropped from ${early.toFixed(0)} to ${late.toFixed(0)} in later passes. Take short breaks, or practise shorter loops.`;
-  else if (sd > 10) coach = `Your timing is centred but loose (±${sd.toFixed(0)} ms). Work on evenness at a slightly slower tempo.`;
-  else coach = score >= 85 ? 'Solid take. Ready for a step up: a stricter difficulty or +5 BPM.' : 'Steady progress. Keep looping until most notes are Perfect.';
+  else if (sd > 10) coach = `Your timing is centred but loose (±${sd.toFixed(0)} ms). ` + (take.tempo < tc.lo
+      ? `Slow tempos are hard to keep even: try it with the subdivisions clicking, or a little faster (easiest: ${rangeText(tc)}).`
+      : 'Work on evenness at a slightly slower tempo.');
+  else if (score >= 85){
+    const steps = stepUpOptions(take.tempo, tc).map(o => o.dir > 0 ? `${o.bpm} BPM` : `${o.bpm} BPM (slower is harder here)`);
+    if (MODE_ORDER.indexOf(mode) < MODE_ORDER.length - 1) steps.push('a stricter difficulty');
+    coach = steps.length ? `Solid take. Ready for a step up: ${steps.length > 1 ? steps.slice(0, -1).join(', ') + ' or ' + steps.at(-1) : steps[0]}.` : 'Solid take.';
+  }
+  else coach = 'Steady progress. Keep looping until most notes are Perfect.';
   return {cols, weak, mean, sd, n: all.length, score, coach};
 }
 
