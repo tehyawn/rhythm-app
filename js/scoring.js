@@ -77,7 +77,7 @@ function stop(){
   setRunningUI(false);
   [...el.beatLights.children].forEach(l => l.classList.remove('on'));
   const ph = $('playhead'); if (ph) ph.setAttribute('opacity', 0);
-  if (!wasCal){ endOfSessionChecks(); if (take && take.passes.length) finishTake(take); }
+  if (!wasCal){ endOfSessionChecks(take); if (take && take.passes.length) finishTake(take); }
 }
 function setRunningUI(on){
   el.startBtn.textContent = on ? 'Stop' : 'Start';
@@ -205,8 +205,9 @@ function checkPass(p){
   let worst = ns.find(n => n.missed) || [...ns].sort((a,b) => Math.abs(b.og) - Math.abs(a.og))[0];
   const where = spotName(T.loopStartStep + worst.rel);
   const what = worst.missed ? 'missed it' : worst.grade === 'Perfect' ? 'every note Perfect' : (worst.og < 0 ? `you rush it (${fmt(worst.o)})` : `you drag it (${fmt(worst.o)})`);
-  session.passes.push({score, perfect});
-  if (T.take) T.take.passes.push({score, perfect: +perfect.toFixed(3), extras,
+  const mode = el.modeSel.value;          // difficulty can change mid-take (e.g. accepting the step-up offer)
+  session.passes.push({score, perfect, mode});
+  if (T.take) T.take.passes.push({score, perfect: +perfect.toFixed(3), extras, mode,
     notes: ns.map(n => ({ev:n.ev, rel:n.rel, voice:n.voice, grade:n.grade, gap:+n.gap.toFixed(1),
       o: n.missed ? null : +n.o.toFixed(1), og: n.missed ? null : +n.og.toFixed(1), vel: n.vel ?? null}))});
   const c = score >= 85 ? '--good' : score >= 65 ? '--ok' : score >= 40 ? '--off' : '--bad';

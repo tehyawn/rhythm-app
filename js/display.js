@@ -32,6 +32,8 @@ function updateStats(){
   const s = stats(session.hits);
   const ps = session.passes;
   el.sScore.textContent = ps.length ? Math.round(ps.reduce((a,p) => a + p.score, 0) / ps.length) : '--';
+  const modes = [...new Set(ps.map(p => p.mode))];
+  el.sScoreLabel.textContent = 'Score (0–100)' + (modes.length === 1 ? ' · ' + modeLabel(modes[0]) : modes.length > 1 ? ' · mixed difficulties' : '');
   if (s){
     const beatMs = session.hits.at(-1).beatMs;
     el.summary.textContent = s.n >= 8 ? `${consistencyWords(s.sd)} (±${s.sd.toFixed(0)} ms), sitting ${placementWords(s.mean)}.` : 'Keep playing…';
@@ -117,7 +119,7 @@ function frame(){
 // =====================================================================
 // End of session: calibration nudge + progress per tempo band
 // =====================================================================
-function endOfSessionChecks(){
+function endOfSessionChecks(take){
   const s = stats(session.hits), notes = [];
   if (s && s.n >= 30){
     let last = null; try { last = JSON.parse(localStorage.getItem('dtp-lastPlacement')); } catch(e) {}
@@ -129,21 +131,34 @@ function endOfSessionChecks(){
       notes.push(`You sat a steady ${s.mean.toFixed(0)} ms behind the click. If you're listening on speakers across the room, set "How do you listen?" to Room speakers: distance alone can add 5–10 ms.`);
   }
   el.nudge.hidden = !notes.length; el.nudge.textContent = notes.join(' ');
-  if (session.passes.length){
-    const score = Math.round(session.passes.reduce((a,p) => a + p.score, 0) / session.passes.length);
-    const prog = loadProgress(), band = bandOf(+el.bpmNum.value);
-    const rec = ((prog[pattern.id] ??= {})[band] ??= {best:0, sessions:0});
-    rec.best = Math.max(rec.best, score); rec.sessions++;
+  // Best scores: only this run's passes, filed by tempo range AND difficulty (a 95 on Beginner isn't a 95 on Studio)
+  if (take && take.passes.length){
+    const prog = loadProgress(), band = bandOf(take.tempo), byMode = {};
+    take.passes.forEach(p => (byMode[p.mode || take.mode] ??= []).push(p.score));
+    for (const [mode, scores] of Object.entries(byMode)){
+      const score = Math.round(scores.reduce((a, v) => a + v, 0) / scores.length);
+      const rec = ((prog[take.patternId] ??= {})[`${band}|${mode}`] ??= {best:0, sessions:0});
+      rec.best = Math.max(rec.best, score); rec.sessions++;
+    }
     try { localStorage.setItem('dtp-progress', JSON.stringify(prog)); } catch(e) {}
     renderProgress();
   }
+}
+const modeLabel = m => m ? (MODES[m]?.label ?? m) : 'not recorded';
+// The difficulties used in a list of passes, in order of use: "Practice" or "Practice → Performance"
+function modesText(passes, fallback){
+  const seq = [];
+  passes.forEach(p => { const m = p.mode || fallback; if (seq.at(-1) !== m) seq.push(m); });
+  return seq.map(modeLabel).join(' → ');
 }
 const bandOf = bpm => { const lo = Math.floor(bpm / 20) * 20; return `${lo}–${lo + 19} BPM`; };
 function loadProgress(){ try { return JSON.parse(localStorage.getItem('dtp-progress')) || {}; } catch(e){ return {}; } }
 function renderProgress(){
   const rec = loadProgress()[pattern.id] || {};
-  const rows = Object.entries(rec).sort((a,b) => parseInt(a[0]) - parseInt(b[0]));
-  el.progTable.innerHTML = rows.length ? rows.map(([b, r]) => `<tr><td>${b}</td><td>${r.best}</td><td>${r.sessions}</td></tr>`).join('')
-    : `<tr><td colspan="3" style="color:var(--muted)">No finished sessions yet for this exercise.</td></tr>`;
+  // Keys are "band|difficulty"; older entries (before difficulty was recorded) are just "band"
+  const rows = Object.entries(rec).map(([k, r]) => { const [band, mode] = k.split('|'); return {band, mode: mode || null, r}; })
+    .sort((a, b) => parseInt(a.band) - parseInt(b.band) || MODE_ORDER.indexOf(a.mode) - MODE_ORDER.indexOf(b.mode));
+  el.progTable.innerHTML = rows.length ? rows.map(({band, mode, r}) => `<tr><td>${band}</td><td${mode ? '' : ' style="color:var(--muted)"'}>${modeLabel(mode)}</td><td>${r.best}</td><td>${r.sessions}</td></tr>`).join('')
+    : `<tr><td colspan="4" style="color:var(--muted)">No finished sessions yet for this exercise.</td></tr>`;
 }
 

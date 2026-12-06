@@ -95,12 +95,12 @@ function openCard(id){
   const words = A.n >= 4 ? `${consistencyWords(A.sd)} (±${A.sd.toFixed(0)} ms), sitting ${placementWords(A.mean)}.` : 'Too few hits for a timing summary.';
   // Heatmap: one row per pass, one column per note
   const head = A.cols.map(c => `<th class="${c === A.weak ? 'weak' : ''}" title="${esc(c.spot.label)}">${esc(c.spot.short)}</th>`).join('');
-  const rows = take.passes.map((p, r) => `<tr><td class="lab">Pass ${r + 1}</td>` + p.notes.map((n, i) =>
+  const rows = take.passes.map((p, r) => `<tr><td class="lab">${r > 0 && (p.mode || take.mode) !== (take.passes[r - 1].mode || take.mode) ? modeLabel(p.mode) + ' · ' : ''}Pass ${r + 1}</td>` + p.notes.map((n, i) =>
     `<td class="c${A.cols[i] === A.weak ? ' weak' : ''}" style="background:${GRADE_COLOR(n.grade)}" title="${esc(A.cols[i].spot.label)}: ${n.grade}${n.o != null ? ' (' + fmt(n.o) + ')' : ''}"></td>`).join('') + `<td class="sc">${p.score}</td></tr>`).join('');
   el.card.innerHTML = `
     <div class="card-head">
       <div><h3 id="cardTitle">${esc(take.patternName)} · ${take.tempo} BPM</h3>
-        <div class="muted">${when} · ${MODES[take.mode]?.label ?? take.mode}${take.feel ? ' · Feel mode' : ''} · ${take.passes.length} pass${take.passes.length === 1 ? '' : 'es'} · ${loopTxt}</div></div>
+        <div class="muted">${when} · ${modesText(take.passes, take.mode)}${take.feel ? ' · Feel mode' : ''} · ${take.passes.length} pass${take.passes.length === 1 ? '' : 'es'} · ${loopTxt}</div></div>
       <button class="xbtn" id="cardX" aria-label="Close">×</button>
     </div>
     <div class="card-score"><div class="big" style="color:var(${col})">${A.score}</div><div><div style="font-size:17px;font-weight:600">${esc(words)}</div>
@@ -145,7 +145,7 @@ function practiseThis(take, weak){
   if (!showTakePattern(take)) return;
   loopA = loopB = weak.spot.bar;
   const tempo = Math.max(30, Math.round(take.tempo * 0.85));
-  setTempo(tempo); el.modeSel.value = take.mode;
+  setTempo(tempo); el.modeSel.value = take.passes.at(-1).mode || take.mode;   // practise at the difficulty you finished on
   renderNotation(); closeCard();
   showBig('Ready', getVar('--good'), `Looping bar ${weak.spot.bar + 1} at ${tempo} BPM · press Space`, 0);
 }
@@ -213,11 +213,11 @@ function replayFrame(){
 // =====================================================================
 function renderTakes(){
   const list = loadTakes();
-  if (!list.length){ el.takesTable.innerHTML = `<tr><td colspan="6" style="color:var(--muted)">Takes are recorded automatically when you stop.</td></tr>`; return; }
+  if (!list.length){ el.takesTable.innerHTML = `<tr><td colspan="7" style="color:var(--muted)">Takes are recorded automatically when you stop.</td></tr>`; return; }
   el.takesTable.innerHTML = list.map(t => {
     const score = Math.round(t.passes.reduce((a, p) => a + p.score, 0) / t.passes.length);
     const when = new Date(t.date).toLocaleString([], {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'});
-    return `<tr><td>${when}</td><td>${esc(t.patternName)}</td><td>${t.tempo}</td><td>${score}</td>
+    return `<tr><td>${when}</td><td>${esc(t.patternName)}</td><td>${t.tempo}</td><td>${modesText(t.passes, t.mode)}</td><td>${score}</td>
       <td><button class="star${t.starred ? ' on' : ''}" data-star="${t.id}" title="Keep this take">${t.starred ? '★' : '☆'}</button></td>
       <td style="white-space:nowrap"><button data-open="${t.id}">Review</button> <button data-replay="${t.id}">Replay</button> <button data-del="${t.id}">Delete</button></td></tr>`;
   }).join('');
