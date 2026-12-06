@@ -5,10 +5,11 @@
 // Latency: manual, quick estimate, measured with test signal
 // =====================================================================
 function setLatency(v){
-  latencyMs = v; el.lat.value = v; el.latShow.textContent = v + ' ms';
+  latencyMs = v; el.lat.value = v; showLatency();
   try { localStorage.setItem('dtp-latency', String(v)); } catch(e) {}
 }
 el.lat.onchange = () => setLatency(Math.round(+el.lat.value || 0));
+el.listenSel.onchange = () => { try { localStorage.setItem('dtp-listen', el.listenSel.value); } catch(e) {} showLatency(); drawHist(); el.listenSel.blur(); };
 el.autoBtn.onclick = async () => {
   ensureAudio(); try { await ctx.resume(); } catch(e) {}
   const o = ctx.createOscillator(), g = ctx.createGain(); g.gain.value = 0; o.connect(g).connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 0.05);
@@ -86,7 +87,7 @@ function showStep(step, title, html, goLabel){
 el.measureBtn.onclick = () => {
   if (T) stop();
   M = {step:1, workletLoaded: M && M.workletLoaded};
-  showStep(1, 'Step 1 of 2: test clicks', "Turn the volume up. Use speakers, or if you practise on wired headphones, hold one ear cup against your computer's microphone. Keep the room quiet, then press Run. Chrome will ask to use the microphone.", 'Run');
+  showStep(1, 'Step 1 of 2: test clicks', "Turn the volume up and keep the room quiet. If you practise on <b>speakers</b>, put the microphone (or the laptop) roughly where your head is when you play, so the speaker distance is measured too. If you practise on <b>wired headphones</b>, hold one ear cup against the microphone. Then press Run; Chrome will ask to use the microphone.", 'Run');
 };
 async function runStep1(){
   el.mGo.disabled = true;
@@ -122,8 +123,10 @@ function finishStep2(){
   if (ds.length < 6){ showStep(2, "Step 2: couldn't hear the stick", `The microphone picked up ${ds.length} of 10 hits. Move it closer to the pad, hit a bit harder, and try again.`, 'Try again'); return; }
   const D = median(ds), total = Math.round(M.R + D), spread = iqr(ds);
   setLatency(total);
+  // The measurement already includes the distance to wherever the mic was, so don't add a listening offset on top.
+  el.listenSel.value = 'included'; try { localStorage.setItem('dtp-listen', 'included'); } catch(e) {} showLatency();
   const verdict = spread <= 4 && M.Rspread <= 4 ? 'Solid' : spread <= 10 ? 'OK' : 'Rough: consider running it again';
-  showStep(0, 'Done: offset set to ' + total + ' ms', `<b>${verdict}.</b><br>Round trip (output + mic): ${M.R.toFixed(1)} ms<br>Pad vs microphone: ${fmt(D)} (spread ${spread.toFixed(1)} ms)<br>Offset = <b>${total} ms</b><br><br>Rerun this if you change speakers, headphones or pads.`, null);
+  showStep(0, 'Done: offset set to ' + total + ' ms', `<b>${verdict}.</b><br>Round trip (output + mic): ${M.R.toFixed(1)} ms<br>Pad vs microphone: ${fmt(D)} (spread ${spread.toFixed(1)} ms)<br>Offset = <b>${total} ms</b><br>"How do you listen?" is now set to <i>Measured with the mic</i>, so speaker distance isn't added twice.<br><br>Rerun this if you change speakers, headphones or pads.`, null);
   el.calMsg.textContent = `Measured with test signal: ${total} ms (${verdict}).`;
 }
 el.mGo.onclick = () => { if (M.step === 1) runStep1(); else if (M.step === 2) runStep2(); else if (M.step === 'pad') runPad(); };

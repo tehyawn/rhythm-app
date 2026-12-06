@@ -9,7 +9,7 @@
 </head>
 <body>
 <header>
-  <h1>Drum Timing Prototype <span style="color:var(--muted);font-weight:500">v2</span></h1>
+  <h1>Drum Timing Prototype <span style="color:var(--muted);font-weight:500">v3</span></h1>
   <div class="status">MIDI: <b id="midiStatus">not connected</b></div>
   <div class="status">Latency offset: <b id="latShow">0 ms</b></div>
   <div class="status"><kbd>Space</kbd> start/stop · <kbd>J</kbd> test hit</div>
@@ -45,11 +45,7 @@
     </div>
 
     <label for="bpmNum">Tempo (BPM)</label>
-    <div class="tempo">
-      <button id="bpmMinus" title="−1 (Shift: −5)">−</button>
-      <input id="bpmNum" type="number" min="30" max="300" value="90">
-      <button id="bpmPlus" title="+1 (Shift: +5)">+</button>
-    </div>
+    <div class="tempo"><input id="bpmNum" type="number" min="30" max="300" value="90"></div>
     <input id="bpm" type="range" min="30" max="300" value="90" style="margin-top:8px">
 
     <label for="modeSel">Difficulty</label>
@@ -73,7 +69,43 @@
   </div>
 
   <div class="panel">
+    <h2>Tap tempo &amp; count-off</h2>
+    <select id="tapSel">
+      <option value="off">Off</option>
+      <option value="set">Strike the pad to set the tempo</option>
+      <option value="count2">Count me in: 2 strikes</option>
+      <option value="countbar">Count me in: one bar of strikes</option>
+    </select>
+    <div id="tapScale" class="btns" hidden><button id="tapHalf" class="small">½ tempo</button><button id="tapDouble" class="small">×2 tempo</button><span class="note" style="margin:0;align-self:center">Tapped 8ths by mistake?</span></div>
+    <p class="note">Works while stopped. Strikes under 0.1 s apart count once; a 2-second pause starts over. Counting in replaces the count-in: the exercise starts on the next beat.</p>
+  </div>
+
+  <div class="panel">
+    <h2>Games</h2>
+    <label for="gameTarget" style="margin-top:0">Target tempo (BPM)</label>
+    <input id="gameTarget" type="number" min="30" max="300" value="100">
+    <div class="btns">
+      <button id="memBtn" style="flex:1">Tempo memory</button>
+      <button id="driftBtn" style="flex:1">Drift check</button>
+    </div>
+    <div id="gameBox" class="measure" hidden>
+      <div id="gameText"></div>
+      <canvas id="gameCanvas" height="120" style="margin-top:10px" hidden></canvas>
+      <div class="btns" id="gameBtns"></div>
+    </div>
+    <p class="note"><b>Tempo memory:</b> strike the target tempo 8 times with no click. <b>Drift check:</b> play quarter notes; the click stops after 2 bars and you keep going for 8 more.</p>
+  </div>
+
+  <div class="panel">
     <h2>Latency</h2>
+    <label for="listenSel" style="margin-top:0">How do you listen?</label>
+    <select id="listenSel">
+      <option value="headphones">Headphones (+0 ms, recommended)</option>
+      <option value="desk">Desk speakers, about 1 m (+3 ms)</option>
+      <option value="room">Room speakers, 2–3 m (+8 ms)</option>
+      <option value="included">Measured with the mic at my head (+0 ms)</option>
+    </select>
+    <p class="note" style="margin-bottom:10px">Sound takes about 3 ms per metre to reach you. Best: one pair of headphones carrying both the click and your kit.</p>
     <button id="measureBtn" class="primary" style="width:100%" disabled>Measure latency (test signal)</button>
     <button id="padMeasureBtn" style="width:100%;margin-top:8px" disabled>Measure with the pad (no mic)</button>
     <button id="autoBtn" style="width:100%;margin-top:8px">Quick estimate (no mic)</button>
@@ -99,7 +131,7 @@
         <div id="lastMs">Press Start or Space</div>
         <div id="lastPad"></div>
       </div>
-      <canvas id="needle" height="54" style="border:0;background:transparent"></canvas>
+      <canvas id="needle" height="66" style="border:0;background:transparent"></canvas>
     </div>
   </div>
 
@@ -128,11 +160,15 @@
       <thead><tr><th>Pad</th><th>Hits</th><th>Placement</th><th>Spread</th><th>Perfect</th><th>Avg velocity</th></tr></thead>
       <tbody id="padTable"></tbody>
     </table>
+    <h2 style="margin-top:18px">Recent takes</h2>
+    <table><thead><tr><th>When</th><th>Exercise</th><th>Tempo</th><th>Score</th><th>Keep</th><th></th></tr></thead><tbody id="takesTable"></tbody></table>
     <h2 style="margin-top:18px">Your best scores for this exercise</h2>
     <table><thead><tr><th>Tempo band</th><th>Best score</th><th>Sessions</th></tr></thead><tbody id="progTable"></tbody></table>
   </div>
 </section>
 </main>
+
+<div id="cardWrap" class="cardwrap" hidden><div class="card" id="card" role="dialog" aria-modal="true" aria-labelledby="cardTitle"></div></div>
 
 <script src="js/data.js"></script>
 <script src="js/state.js"></script>
@@ -141,6 +177,9 @@
 <script src="js/display.js"></script>
 <script src="js/latency.js"></script>
 <script src="js/midi.js"></script>
+<script src="js/needle.js"></script>
+<script src="js/tap.js"></script>
+<script src="js/review.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

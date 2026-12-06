@@ -26,10 +26,13 @@ function gradeOf(ms, w){
 let schedTimer = null;
 const visualQueue = [];
 function measuring(){ return !!(M && (M.rec || M.listening || M.padListening)); }
-function start(isCal){
+function start(isCal, opts = {}){
   if (measuring()) return;
   ensureAudio();
   if (T) stop();
+  if (G) endGame();
+  if (R) endReplay();
+  if (cardOpen()) closeCard();
   const p = isCal ? makePattern('cal','','Calibration',4,4,{S:'x---x---x---x---'}) : pattern;
   const evs = isCal ? buildEvents(p) : events;
   const tempo = +el.bpmNum.value;
@@ -48,33 +51,37 @@ function start(isCal){
     le.gap = gs * stepDur * 1000;
     le.first = le.rel === rels[0];
   });
-  const countBeats = (el.countIn.checked || isCal) ? p.beats : 0;
-  const countStart = ctx.currentTime + 0.15;
+  const counted = opts.playStart != null;              // the player counted themselves in on the pad
+  const countBeats = counted ? 0 : (el.countIn.checked || isCal) ? p.beats : 0;
+  const countStart = counted ? opts.playStart : ctx.currentTime + 0.15;
   const subStep = evs.some(e => e.step % 3 !== 0) ? 4 : 6;
   T = {p, isCal, tempo, beatDur, stepDur, barSteps, loopStartStep, loopSteps, loopEvents, countStart,
        playStart: countStart + countBeats * beatDur, countBeats, k:0, subStep, pass:-1, notes:[], soft:null, calHits:[], donePasses:new Set(), extrasByPass:{}};
+  T.take = isCal ? null : newTake(p, tempo);
+  if (!isCal) rememberTempo(p.id, tempo);
   ensurePass(0); ensurePass(1);
   visualQueue.length = 0;
+  needleReset();
   scheduler(); schedTimer = setInterval(scheduler, 25);
   buildLights();
   setRunningUI(true);
-  if (!isCal){ resetNotePaint(); showBig(countBeats ? 'Count-in' : 'Go', '', 'Listen for the click…'); }
+  if (!isCal){ resetNotePaint(); if (counted) showBig('Go', getVar('--good'), 'Counted in from your strikes', 0); else showBig(countBeats ? 'Count-in' : 'Go', '', 'Listen for the click…'); }
 }
 function stop(){
   if (!T) return;
   clearInterval(schedTimer);
   if (T.soft) clearTimeout(T.soft.timer);
-  const wasCal = T.isCal;
+  const wasCal = T.isCal, take = T.take;
   T = null;
   setRunningUI(false);
   [...el.beatLights.children].forEach(l => l.classList.remove('on'));
   const ph = $('playhead'); if (ph) ph.setAttribute('opacity', 0);
-  if (!wasCal) endOfSessionChecks();
+  if (!wasCal){ endOfSessionChecks(); if (take && take.passes.length) finishTake(take); }
 }
 function setRunningUI(on){
   el.startBtn.textContent = on ? 'Stop' : 'Start';
   el.startBtn.className = on ? 'stop' : 'primary';
-  [el.bpm, el.bpmNum, el.bpmMinus, el.bpmPlus, el.patSel, el.genBtn, el.calBtn, el.measureBtn, el.padMeasureBtn, el.matchPads].forEach(x => x.disabled = on || ((x === el.calBtn || x === el.measureBtn || x === el.padMeasureBtn) && !midiReady));
+  [el.bpm, el.bpmNum, el.patSel, el.genBtn, el.calBtn, el.measureBtn, el.padMeasureBtn, el.matchPads].forEach(x => x.disabled = on || ((x === el.calBtn || x === el.measureBtn || x === el.padMeasureBtn) && !midiReady));
 }
 function scheduler(){
   if (!T) return;
@@ -97,7 +104,7 @@ function ensurePass(p){
     voices.forEach(v => T.notes.push({pass:p, ev:le.ev, rel:le.rel, voice:v, t: T.playStart + (p * T.loopSteps + le.rel) * T.stepDur, gap:le.gap, first:le.first, resolved:false}));
   });
 }
-function nowHeard(){ return perfToAudio(performance.now()) - latencyMs / 1000; }
+function nowHeard(){ return perfToAudio(performance.now()) - totalLatency() / 1000; }
 
 // =====================================================================
 // Hits
@@ -105,13 +112,15 @@ function nowHeard(){ return perfToAudio(performance.now()) - latencyMs / 1000; }
 function onHit(perfMs, note, vel){
   if (M && M.step === 2 && M.listening){ measureHit(perfMs); return; }
   if (M && M.padListening){ padHit(perfMs); return; }
-  if (!T) return;
+  if (G){ gameHit(perfMs); return; }
+  if (!T){ if (tapActive()) tapHit(perfMs); return; }
   const heard = perfToAudio(perfMs);
   if (T.isCal){ calHit(heard); return; }
   if (note === 44 && !events.some(e => e.voices.includes('HP'))) return;  // ignore hi-hat pedal chicks
-  const t = heard - latencyMs / 1000;
+  const t = heard - totalLatency() / 1000;
   if (t < T.playStart - T.beatDur * 0.25) return;                         // count-in
   const voice = el.matchPads.checked ? (NOTE_TO_VOICE[note] || '?') : 'A';
+  if (T.take && T.take.hits.length < 4000) T.take.hits.push({t: +(t - T.playStart).toFixed(4), note, vel});
   // A soft hit just ahead of a note may be a flam/grace note: wait 40 ms for the main stroke.
   const cand = findCandidate(t, voice);
   if (T.soft && T.soft.note === cand && vel >= 40){ clearTimeout(T.soft.timer); T.soft = null; }
@@ -158,6 +167,7 @@ function applyHit(t, note, vel, voice){
   session.hits.push({t, o, og, grade, note, vel, gap:n.gap, beatMs:T.beatDur * 1000});
   const color = GRADE_COLOR(grade);
   paintResult(n, color, clamp(og / n.gap * 40, -14, 14));
+  needleHit(og / w.off, grade);
   showBig(grade, color, `${fmt(o)} · ${Math.abs(o) < 0.5 ? 'dead on' : o < 0 ? 'early' : 'late'}${el.feel.checked ? ` (${fmt(og)} vs your average)` : ''}`, grade === 'Perfect' ? 0 : Math.sign(og));
   el.lastPad.textContent = `${padName(note)} · velocity ${vel} · Perfect window ±${w.perfect.toFixed(1)} ms`;
   checkPass(n.pass);
@@ -166,6 +176,7 @@ function applyHit(t, note, vel, voice){
 function resolveMiss(n){
   n.resolved = true; n.grade = 'Miss'; n.missed = true;
   paintResult(n, getVar('--bad'), 0);
+  needleMiss();
   checkPass(n.pass);
 }
 // Colour a note on the staff, but only for the pass being shown: a late result from the
@@ -194,6 +205,9 @@ function checkPass(p){
   const where = spotName(T.loopStartStep + worst.rel);
   const what = worst.missed ? 'missed it' : worst.grade === 'Perfect' ? 'every note Perfect' : (worst.og < 0 ? `you rush it (${fmt(worst.o)})` : `you drag it (${fmt(worst.o)})`);
   session.passes.push({score, perfect});
+  if (T.take) T.take.passes.push({score, perfect: +perfect.toFixed(3), extras,
+    notes: ns.map(n => ({ev:n.ev, rel:n.rel, voice:n.voice, grade:n.grade, gap:+n.gap.toFixed(1),
+      o: n.missed ? null : +n.o.toFixed(1), og: n.missed ? null : +n.og.toFixed(1), vel: n.vel ?? null}))});
   const c = score >= 85 ? '--good' : score >= 65 ? '--ok' : score >= 40 ? '--off' : '--bad';
   el.passLine.innerHTML = `Pass ${session.passes.length}: <b style="color:var(${c})">${score}/100</b> · ${Math.round(perfect * 100)}% Perfect · ` +
     (worst.grade === 'Perfect' && !worst.missed ? 'every note Perfect!' : `Weakest spot: <b>${where}</b>, ${what}.`);
@@ -235,7 +249,7 @@ function calHit(heard){
     showBig('Try again', getVar('--off'), `Hits too spread out (${spread.toFixed(0)} ms): offset not changed`, 0);
     el.calMsg.textContent = 'Your hits varied too much to trust. Try a slower tempo, or use Measure latency instead.';
   } else {
-    setLatency(Math.round(med));
+    setLatency(Math.round(med) - listenMs());   // the listening offset is added back on top
     const verdict = spread <= 10 ? 'Solid' : 'OK';
     showBig('Calibrated', getVar('--good'), `Offset set to ${Math.round(med)} ms · ${verdict}`, 0);
     el.calMsg.textContent = `${verdict}: offset ${Math.round(med)} ms. Includes your own habit of playing ahead or behind the click.`;

@@ -10,6 +10,7 @@ function buildEvents(p){
 }
 function setPattern(p){
   pattern = p; events = buildEvents(p);
+  const remembered = loadTempos()[p.id]; if (remembered) setTempo(remembered);
   loopA = 0; loopB = p.bars - 1;
   el.matchPads.checked = p.kit;
   el.genBox.hidden = p.id !== 'gen';
@@ -166,7 +167,7 @@ function markExtra(stepAbsFloat){
   ex.insertAdjacentHTML('beforeend', `<path d="M${p.x-4} ${p.yTop-26}l8 8m0 -8l-8 8" stroke="#d64545" stroke-width="2.2"/>`);
 }
 el.notation.addEventListener('click', e => {
-  if (T) return;
+  if (T || R) return;
   const r = e.target.closest('.barhit'); if (!r) return;
   const b = +r.dataset.bar;
   if (e.shiftKey){ loopA = Math.min(loopA, b); loopB = Math.max(loopB, b); }

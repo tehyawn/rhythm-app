@@ -65,3 +65,26 @@
   .measure{margin-top:10px;padding:12px;border:2px solid var(--good);border-radius:8px;background:#0e1115;font-size:13px}
   .mstep{color:var(--good);font-weight:700;margin-bottom:6px}
   .legend span{font-weight:700}
+  /* v3 */
+  .tempo input{max-width:none}
+  .cardwrap{position:fixed;inset:0;background:rgba(5,8,12,.72);display:flex;align-items:flex-start;justify-content:center;padding:6vh 16px;z-index:10;overflow:auto}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px 24px;width:min(760px,100%);box-shadow:0 20px 60px rgba(0,0,0,.5)}
+  .card h3{margin:0;font-size:20px}
+  .card .muted{color:var(--muted);font-size:13px}
+  .card-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+  .card-score{display:flex;gap:18px;align-items:center;margin:16px 0 8px}
+  .card-score .big{font-size:56px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+  .coach{margin:10px 0 6px;padding:12px 14px;border-radius:10px;background:#16233a;border:1px solid #2b4a75;font-size:15px}
+  .card h4{margin:18px 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+  .heat{overflow-x:auto;padding-bottom:4px}
+  .heat table{border-collapse:separate;border-spacing:2px;margin:0;width:auto}
+  .heat td,.heat th{padding:0;border:0;width:16px;height:16px;font-size:10px;text-align:center;color:var(--muted);font-weight:500}
+  .heat td.c{border-radius:3px}
+  .heat th.weak{color:var(--ink);font-weight:800}
+  .heat td.weak{outline:2px solid var(--ink);outline-offset:-1px}
+  .heat td.lab{width:auto;padding-right:6px;text-align:right;white-space:nowrap}
+  .heat td.sc{width:auto;padding-left:8px;text-align:left;color:var(--ink);font-variant-numeric:tabular-nums}
+  .xbtn{background:transparent;font-size:20px;padding:2px 8px;color:var(--muted)}
+  #takesTable button{padding:4px 8px;font-size:12px}
+  .star{background:transparent;font-size:16px;padding:2px 6px;color:var(--muted)}
+  .star.on{color:var(--ok)}

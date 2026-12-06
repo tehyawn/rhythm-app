@@ -6,7 +6,8 @@
 // =====================================================================
 const $ = id => document.getElementById(id);
 const el = {};
-['connectBtn','inputSel','midiStatus','btNote','patSel','genBox','genBtn','bpmMinus','bpmNum','bpmPlus','bpm','modeSel','feel','matchPads',
+['connectBtn','inputSel','midiStatus','btNote','patSel','genBox','genBtn','bpmNum','bpm','listenSel','tapSel','tapScale','tapHalf','tapDouble',
+ 'gameTarget','memBtn','driftBtn','gameBox','gameText','gameCanvas','gameBtns','takesTable','cardWrap','card','modeSel','feel','matchPads',
  'subClick','countIn','vol','startBtn','resetBtn','measureBtn','padMeasureBtn','measureBox','mStep','mText','mGo','mCancel','autoBtn','calBtn','lat','latShow',
  'calMsg','beatLights','gradeRow','lastLabel','arrowL','arrowR','lastMs','lastPad','needle','notation','passLine','offer','offerText','offerMode',
  'offerTempo','offerNo','loopHint','summary','nudge','sScore','sCons','sPlace','sPerf','sGood','sMiss','histCanvas','padTable','progTable']
@@ -27,8 +28,19 @@ let headMap = new Map();   // "ev|voice" -> svg group
 let layout = null;         // notation geometry
 let offerDismissedAt = -1;
 
+// "How do you listen?": sound takes ~3 ms per metre, added on top of the latency offset.
+const LISTEN = {headphones:0, desk:3, room:8, included:0};
+function listenMs(){ return LISTEN[el.listenSel.value] ?? 0; }
+function totalLatency(){ return latencyMs + listenMs(); }
+function showLatency(){ const l = listenMs(); el.latShow.textContent = latencyMs + ' ms' + (l ? ` + ${l} ms listening` : ''); }
+try { const v = localStorage.getItem('dtp-listen'); if (v && LISTEN[v] != null) el.listenSel.value = v; } catch(e) {}
+
+// Last tempo used per exercise
+function loadTempos(){ try { return JSON.parse(localStorage.getItem('dtp-tempos')) || {}; } catch(e){ return {}; } }
+function rememberTempo(id, bpm){ const m = loadTempos(); m[id] = bpm; try { localStorage.setItem('dtp-tempos', JSON.stringify(m)); } catch(e) {} }
+
 try { latencyMs = Number(localStorage.getItem('dtp-latency')) || 0; } catch(e) {}
-el.lat.value = latencyMs; el.latShow.textContent = latencyMs + ' ms';
+el.lat.value = latencyMs; showLatency();
 
 const getVar = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));

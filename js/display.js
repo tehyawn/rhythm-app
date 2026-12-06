@@ -7,6 +7,7 @@
 function showBig(label, color, sub, dir){
   el.lastLabel.textContent = label; el.lastLabel.style.color = color || '';
   el.lastMs.textContent = sub || '';
+  el.lastPad.textContent = '';            // callers that know the pad set it afterwards
   el.arrowL.style.visibility = dir < 0 ? 'visible' : 'hidden';
   el.arrowR.style.visibility = dir > 0 ? 'visible' : 'hidden';
   el.arrowL.style.color = el.arrowR.style.color = color || '';
@@ -78,32 +79,6 @@ function drawHist(){
   g.fillStyle = getVar('--muted'); g.font = '11px system-ui'; g.textAlign = 'center';
   [-60,-40,-20,0,20,40,60].forEach(ms => g.fillText(ms === 0 ? '0' : (ms > 0 ? '+' : '') + ms, X(ms), h - 4));
 }
-let needleVal = 0;
-function drawNeedle(){
-  const [g, w, h] = fitCanvas(el.needle);
-  g.clearRect(0, 0, w, h);
-  const cx = w / 2, half = Math.min(w / 2 - 70, 260), y = 26, range = 40;
-  let target = 0, alpha = 0.35;
-  if (T && !T.isCal){
-    const now = nowHeard();
-    const recent = session.hits.filter(x => x.t > now - T.beatDur);
-    if (recent.length){ target = recent.reduce((a,x) => a + x.og, 0) / recent.length; alpha = 1; }
-  }
-  needleVal += (target - needleVal) * 0.25;
-  g.strokeStyle = '#2b3440'; g.lineWidth = 6; g.lineCap = 'round';
-  g.beginPath(); g.moveTo(cx - half, y); g.lineTo(cx + half, y); g.stroke();
-  const tw = typicalWindows();
-  g.strokeStyle = 'rgba(62,207,142,.55)'; g.beginPath(); g.moveTo(cx - tw.perfect / range * half, y); g.lineTo(cx + tw.perfect / range * half, y); g.stroke();
-  g.fillStyle = getVar('--muted'); g.font = '12px system-ui';
-  g.textAlign = 'right'; g.fillText('◀ Rushing', cx - half - 8, y + 4);
-  g.textAlign = 'left'; g.fillText('Dragging ▶', cx + half + 8, y + 4);
-  const x = cx + clamp(needleVal, -range, range) / range * half;
-  g.globalAlpha = alpha; g.fillStyle = Math.abs(needleVal) <= tw.perfect ? getVar('--good') : Math.abs(needleVal) <= tw.good ? getVar('--ok') : getVar('--off');
-  g.beginPath(); g.moveTo(x, y - 14); g.lineTo(x - 7, y - 24); g.lineTo(x + 7, y - 24); g.closePath(); g.fill();
-  g.fillRect(x - 1.5, y - 14, 3, 24); g.globalAlpha = 1;
-  g.fillStyle = getVar('--muted'); g.textAlign = 'center'; g.font = '11px system-ui'; g.fillText('last beat', cx, h - 2);
-}
-
 // =====================================================================
 // Animation frame: lights, playhead, misses, pass changes
 // =====================================================================
@@ -133,6 +108,8 @@ function frame(){
       for (const n of T.notes) if (!n.resolved && now > n.t + windowsFor(n).search / 1000 + 0.045) resolveMiss(n);
     }
   }
+  if (R) replayFrame();
+  if (G) driftFrame();
   drawNeedle();
   requestAnimationFrame(frame);
 }
@@ -141,14 +118,17 @@ function frame(){
 // End of session: calibration nudge + progress per tempo band
 // =====================================================================
 function endOfSessionChecks(){
-  const s = stats(session.hits);
-  el.nudge.hidden = true;
+  const s = stats(session.hits), notes = [];
   if (s && s.n >= 30){
     let last = null; try { last = JSON.parse(localStorage.getItem('dtp-lastPlacement')); } catch(e) {}
     if (last != null && Math.abs(s.mean - last) > 10)
-      { el.nudge.hidden = false; el.nudge.textContent = `Your average placement moved ${Math.abs(s.mean - last).toFixed(0)} ms since last session (${fmt(last)} → ${fmt(s.mean)}). Did your setup change? If so, re-measure latency.`; }
+      notes.push(`Your average placement moved ${Math.abs(s.mean - last).toFixed(0)} ms since last session (${fmt(last)} → ${fmt(s.mean)}). Did your setup change? If so, re-measure latency.`);
     try { localStorage.setItem('dtp-lastPlacement', JSON.stringify(s.mean)); } catch(e) {}
+    // Steadily late on headphones or desk speakers: speaker distance may be the cause
+    if (s.mean > 8 && !el.feel.checked && (el.listenSel.value === 'headphones' || el.listenSel.value === 'desk'))
+      notes.push(`You sat a steady ${s.mean.toFixed(0)} ms behind the click. If you're listening on speakers across the room, set "How do you listen?" to Room speakers: distance alone can add 5–10 ms.`);
   }
+  el.nudge.hidden = !notes.length; el.nudge.textContent = notes.join(' ');
   if (session.passes.length){
     const score = Math.round(session.passes.reduce((a,p) => a + p.score, 0) / session.passes.length);
     const prog = loadProgress(), band = bandOf(+el.bpmNum.value);
