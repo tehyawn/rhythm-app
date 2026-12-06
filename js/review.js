@@ -2,6 +2,8 @@
 // Classic scripts (not modules) so the app also runs when opened as a local file.
 'use strict';
 const TAKES_KEY = 'dtp-takes', KEEP_UNSTARRED = 10, KEEP_STARRED = 50;
+// Bump when grading rules change, so old takes can later be re-scored with the current rules.
+const SCORING_VERSION = 3;
 
 // =====================================================================
 // Recording and storage
@@ -10,7 +12,9 @@ function newTake(p, tempo){
   return {
     id: Date.now(), date: new Date().toISOString(),
     patternId: p.id, patternName: p.name,
-    pattern: p.id === 'gen' ? {beats:p.beats, bars:p.bars, steps:p.steps, kit:p.kit, sticking:p.sticking} : null,
+    // A copy of the exercise, so the take still makes sense if the exercise is edited later
+    pattern: {beats:p.beats, bars:p.bars, steps:p.steps, kit:p.kit, sticking:p.sticking},
+    scoringVersion: SCORING_VERSION,
     beats: p.beats, tempo, mode: el.modeSel.value, feel: el.feel.checked, matchPads: el.matchPads.checked,
     latency: totalLatency(), listen: el.listenSel.value, loopA, loopB,
     passes: [], hits: [], starred: false,
@@ -124,12 +128,15 @@ el.cardWrap.addEventListener('click', e => { if (e.target === el.cardWrap) close
 
 // Make sure the take's exercise (including a generated rhythm) is the one on screen
 function showTakePattern(take){
-  let p = take.patternId === 'gen' && take.pattern
-    ? {id:'gen', group:'Generated', name:'Generated rhythm', ...take.pattern}
-    : PATTERNS.find(x => x.id === take.patternId);
+  // Use the built-in exercise if it hasn't changed since the take; otherwise the take's own copy
+  const live = PATTERNS.find(x => x.id === take.patternId);
+  const unchanged = live && (!take.pattern || JSON.stringify(live.steps) === JSON.stringify(take.pattern.steps));
+  let p = unchanged ? live
+    : take.pattern ? {id: take.patternId, group: live ? live.group : 'Generated', name: take.patternName, ...take.pattern}
+    : null;
   if (!p) return false;
   if (p.id === 'gen') generated = p;
-  const same = pattern.id === p.id && (p.id !== 'gen' || JSON.stringify(pattern.steps) === JSON.stringify(p.steps));
+  const same = pattern.id === p.id && pattern.beats === p.beats && JSON.stringify(pattern.steps) === JSON.stringify(p.steps);
   if (!same){ setPattern(p); el.patSel.value = p.id; buildLights(); }
   return true;
 }
