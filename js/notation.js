@@ -73,18 +73,32 @@ function headSvg(x, y, isX){
   if (isX) return `<path d="M${x-4} ${y-4}L${x+4} ${y+4}M${x-4} ${y+4}L${x+4} ${y-4}" stroke="currentColor" stroke-width="1.8" fill="none"/>`;
   return `<ellipse cx="${x}" cy="${y}" rx="5.3" ry="3.9" transform="rotate(-20 ${x} ${y})" fill="currentColor"/>`;
 }
-function restSvg(x, yTop, kind, ink){
-  const cy = yTop + 2*SP;
+// shift moves a rest up or down (two-voice kit notation keeps hand rests high and foot rests low)
+function restSvg(x, yTop, kind, ink, shift = 0){
+  const cy = yTop + 2*SP + shift;
   if (kind === 4) return `<path d="M${x-2} ${cy-13}l6 7l-5 5l6 7c-6-3-9 1-4 6" stroke="${ink}" stroke-width="2.4" fill="none" stroke-linejoin="round"/>`;
   const dot = kind === 3 ? `<circle cx="${x+9}" cy="${cy-3}" r="1.7" fill="${ink}"/>` : '';
   if (kind === 2 || kind === 3) return `<circle cx="${x-2}" cy="${cy-4}" r="2.4" fill="${ink}"/><path d="M${x-2} ${cy-3}q4 1 6-2L${x} ${cy+9}" stroke="${ink}" stroke-width="1.6" fill="none"/>` + dot;
   return `<circle cx="${x-1}" cy="${cy-6}" r="2.2" fill="${ink}"/><circle cx="${x-3}" cy="${cy+1}" r="2.2" fill="${ink}"/><path d="M${x-1} ${cy-5}q4 1 6-2L${x-2} ${cy+13}M${x-3} ${cy+2}q4 1 5-2" stroke="${ink}" stroke-width="1.6" fill="none"/>`;
 }
+const FOOT = new Set(['K', 'HP']);
+// Kit grooves use two voices, as in standard drum notation: hands with stems up, feet (kick, hi-hat pedal) with stems down.
 function drawBeat(bar, beat, stepX, yTop, ink){
   const base = bar * pattern.beats * 12 + beat * 12;
-  const evs = events.map((e, i) => ({...e, i})).filter(e => e.step >= base && e.step < base + 12);
+  const all = events.map((e, i) => ({...e, i})).filter(e => e.step >= base && e.step < base + 12);
+  const twoVoice = pattern.kit && events.some(e => e.voices.some(v => FOOT.has(v)));
+  if (!twoVoice) return drawVoice(all, 'up', bar, beat, stepX, yTop, ink, {fullRest:true, restShift:0});
+  const split = keep => all.map(e => ({...e, voices: e.voices.filter(keep)})).filter(e => e.voices.length);
+  const hands = split(v => !FOOT.has(v)), feet = split(v => FOOT.has(v));
+  // A beat with no hand notes still shows its rest; a beat with no foot notes stays empty underneath
+  return drawVoice(hands, 'up', bar, beat, stepX, yTop, ink, {fullRest:true, restShift:-SP})
+       + drawVoice(feet, 'down', bar, beat, stepX, yTop, ink, {fullRest:false, restShift:1.5 * SP});
+}
+function drawVoice(evs, dir, bar, beat, stepX, yTop, ink, {fullRest, restShift}){
+  const base = bar * pattern.beats * 12 + beat * 12;
   const pos = evs.map(e => e.step - base);
   const triplet = pos.some(p => p % 3 !== 0);
+  const up = dir === 'up';
   let s = '';
   const y = v => yTop + VOICE[v].pos * HS;
   const noteX = e => stepX(e.step - bar * pattern.beats * 12);
@@ -93,19 +107,20 @@ function drawBeat(bar, beat, stepX, yTop, ink){
   if (!triplet){
     const u = pos.map(p => p / 3);
     const lead = u.length ? u[0] : 4;
-    if (lead > 0) s += restSvg(stepX(beat * 12) + 2, yTop, lead === 4 ? 4 : lead, ink);
+    if (lead > 0 && (lead < 4 || fullRest)) s += restSvg(stepX(beat * 12) + 2, yTop, lead === 4 ? 4 : lead, ink, restShift);
     durs = u.map((v, i) => (i + 1 < u.length ? u[i + 1] : 4) - v);
   } else {
     const slots = pos.map(p => p / 4);
-    for (let k = 0; k < 3; k++) if (!slots.includes(k)) s += restSvg(stepX(beat * 12 + k * 4) + 2, yTop, 2, ink);
+    for (let k = 0; k < 3; k++) if (!slots.includes(k)) s += restSvg(stepX(beat * 12 + k * 4) + 2, yTop, 2, ink, restShift);
     durs = slots.map(() => 2);
   }
   if (!evs.length) return s;
-  // Heads, one group per (event, voice) so each can be coloured
-  const stemX = evs.map(e => noteX(e) + 4.8);
+  // Heads, one group per (event, voice) so each can be coloured. Stems go on the right when up, on the left when down.
+  const stemX = evs.map(e => noteX(e) + (up ? 4.8 : -4.8));
   const minY = evs.map(e => Math.min(...e.voices.map(y)));
   const maxY = evs.map(e => Math.max(...e.voices.map(y)));
-  const stemTop = Math.min(...minY.map(v => v - 28), yTop - 12);
+  const single = k => up ? Math.min(minY[k] - 28, yTop - 12) : Math.max(maxY[k] + 28, yTop + 4 * SP + 12);
+  const stemEnd = up ? Math.min(...minY.map(v => v - 28), yTop - 12) : Math.max(...maxY.map(v => v + 28), yTop + 4 * SP + 12);
   evs.forEach((e, k) => {
     const x = noteX(e);
     e.voices.forEach(v => {
@@ -114,31 +129,34 @@ function drawBeat(bar, beat, stepX, yTop, ink){
       if (VOICE[v].pos <= -2) ledger = `<line x1="${x-8}" x2="${x+8}" y1="${yTop - SP}" y2="${yTop - SP}" stroke="${ink}" stroke-width="1"/>`;
       s += ledger + `<g data-k="${e.i}|${v}" style="color:${ink}">${headSvg(x, yy, VOICE[v].x)}${durs[k] === 3 ? `<circle cx="${x+9}" cy="${yy - (VOICE[v].pos % 2 === 0 ? HS : 0)}" r="1.8" fill="currentColor"/>` : ''}</g>`;
     });
-    s += `<line x1="${stemX[k]}" x2="${stemX[k]}" y1="${maxY[k] - 1}" y2="${evs.length > 1 ? stemTop : Math.min(minY[k] - 28, yTop - 12)}" stroke="${ink}" stroke-width="1.3"/>`;
-    if (e.stick) s += `<text x="${x}" y="${yTop + 4*SP + 22}" font-size="12" font-weight="700" text-anchor="middle" fill="#55606d">${e.stick}</text>`;
+    const from = up ? maxY[k] - 1 : minY[k] + 1, to = evs.length > 1 ? stemEnd : single(k);
+    s += `<line x1="${stemX[k]}" x2="${stemX[k]}" y1="${from}" y2="${to}" stroke="${ink}" stroke-width="1.3"/>`;
+    if (e.stick && up) s += `<text x="${x}" y="${yTop + 4*SP + 22}" font-size="12" font-weight="700" text-anchor="middle" fill="#55606d">${e.stick}</text>`;
   });
-  // Beams / flags
+  // Beams / flags. A beam sits at the stem end; the second (16th) beam sits inside it.
+  const beamY = up ? stemEnd : stemEnd - 4.2, secY = up ? stemEnd + 7 : stemEnd - 11.2;
+  const tripY = up ? stemEnd - 5 : stemEnd + 14;
   if (evs.length === 1){
-    const d = durs[0], top = Math.min(minY[0] - 28, yTop - 12), x = stemX[0];
-    const flag = yy => `<path d="M${x} ${yy}c1 6 9 8 7 17" stroke="${ink}" stroke-width="2" fill="none"/>`;
-    if (triplet || d === 2 || d === 3) s += flag(top);
-    if (!triplet && d === 1) s += flag(top) + flag(top + 6);
-    if (triplet) s += `<text x="${x}" y="${top - 6}" font-size="11" font-style="italic" text-anchor="middle" fill="${ink}">3</text>`;
+    const d = durs[0], end = single(0), x = stemX[0];
+    const flag = yy => up ? `<path d="M${x} ${yy}c1 6 9 8 7 17" stroke="${ink}" stroke-width="2" fill="none"/>`
+                          : `<path d="M${x} ${yy}c1 -6 9 -8 7 -17" stroke="${ink}" stroke-width="2" fill="none"/>`;
+    if (triplet || d === 2 || d === 3) s += flag(end);
+    if (!triplet && d === 1) s += flag(end) + flag(up ? end + 6 : end - 6);
+    if (triplet) s += `<text x="${x}" y="${up ? end - 6 : end + 14}" font-size="11" font-style="italic" text-anchor="middle" fill="${ink}">3</text>`;
   } else {
     const x1 = stemX[0], x2 = stemX.at(-1);
-    s += `<rect x="${x1 - 0.6}" y="${stemTop}" width="${x2 - x1 + 1.2}" height="4.2" fill="${ink}"/>`;
+    s += `<rect x="${x1 - 0.6}" y="${beamY}" width="${x2 - x1 + 1.2}" height="4.2" fill="${ink}"/>`;
     if (!triplet){
-      const sec = stemTop + 7;
       durs.forEach((d, k) => {
         if (d !== 1) return;
-        if (k + 1 < durs.length && durs[k + 1] === 1) s += `<rect x="${stemX[k] - 0.6}" y="${sec}" width="${stemX[k+1] - stemX[k] + 1.2}" height="4.2" fill="${ink}"/>`;
+        if (k + 1 < durs.length && durs[k + 1] === 1) s += `<rect x="${stemX[k] - 0.6}" y="${secY}" width="${stemX[k+1] - stemX[k] + 1.2}" height="4.2" fill="${ink}"/>`;
         else if (!(k > 0 && durs[k - 1] === 1)){
           const xa = k === durs.length - 1 ? stemX[k] - 9 : stemX[k];
-          s += `<rect x="${xa - 0.6}" y="${sec}" width="10.2" height="4.2" fill="${ink}"/>`;
+          s += `<rect x="${xa - 0.6}" y="${secY}" width="10.2" height="4.2" fill="${ink}"/>`;
         }
       });
     } else {
-      s += `<text x="${(x1 + x2) / 2}" y="${stemTop - 5}" font-size="11" font-style="italic" text-anchor="middle" fill="${ink}">3</text>`;
+      s += `<text x="${(x1 + x2) / 2}" y="${tripY}" font-size="11" font-style="italic" text-anchor="middle" fill="${ink}">3</text>`;
     }
   }
   return s;
