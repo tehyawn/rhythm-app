@@ -57,13 +57,25 @@ newSession();
 // =====================================================================
 // Two mixer buses, so the faders change the level of sounds that are already scheduled.
 let clickBus = null, playbackBus = null, noiseBuf = null;
+const MASTER_BOOST = 10 ** (10 / 20);   // +10 dB on click and playback
+const SHAPER_RANGE = 4;                  // the limiter handles levels up to 4× full scale
 const faderGain = v => (v / 100) ** 2;            // a fader feels more natural on a squared curve
 function ensureAudio(){
   if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)({latencyHint:'interactive'});
   if (ctx.state === 'suspended') ctx.resume();
   if (!clickBus){
-    clickBus = ctx.createGain(); clickBus.gain.value = faderGain(+el.vol.value); clickBus.connect(ctx.destination);
-    playbackBus = ctx.createGain(); playbackBus.gain.value = faderGain(+el.pbVol.value); playbackBus.connect(ctx.destination);
+    // Master: +10 dB, then a soft limiter so loud settings get louder instead of distorting.
+    // A WaveShaper adds no delay (a compressor would add several ms and shift the click's timing).
+    const master = ctx.createGain(); master.gain.value = MASTER_BOOST;
+    const pre = ctx.createGain(); pre.gain.value = 1 / SHAPER_RANGE;          // shaper input is −1..1
+    const shaper = ctx.createWaveShaper(); shaper.oversample = 'none';
+    const n = 4096, curve = new Float32Array(n);
+    for (let i = 0; i < n; i++){ const x = (i / (n - 1) * 2 - 1) * SHAPER_RANGE, a = Math.abs(x);
+      curve[i] = Math.sign(x) * (a < 0.8 ? a : 0.8 + 0.19 * Math.tanh((a - 0.8) / 0.19)); }   // linear to 0.8, then eases to 0.99
+    shaper.curve = curve;
+    master.connect(pre).connect(shaper).connect(ctx.destination);
+    clickBus = ctx.createGain(); clickBus.gain.value = faderGain(+el.vol.value); clickBus.connect(master);
+    playbackBus = ctx.createGain(); playbackBus.gain.value = faderGain(+el.pbVol.value); playbackBus.connect(master);
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
